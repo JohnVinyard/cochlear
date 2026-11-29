@@ -136,3 +136,8 @@ body.score-bar-open { padding-bottom: 64px; }
 @media (prefers-reduced-motion: reduce) { .record-button.recording { animation: none; } }
 /* a bigger hit area on touch screens, without changing how it looks */
 @media (pointer: coarse) { .record-button { position: relative; } .record-button::after { content: ''; position: absolute; inset: -9px; } }
+
+/* the sound format shown in the codec viewer */
+.formats a.current {
+    font-weight: 600;
+}

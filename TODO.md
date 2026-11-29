@@ -51,7 +51,7 @@ The design background is in `Audio Annotations API and App.md`.
 - [ ] The score (`/score`): try recording in a browser (the store, strip and page are untested there), including the timeline's drag-to-select; then the next steps: upload a score as a user-created sound (an `audio/vnd.cochlea.sprs+json` format, rendered to audio for annotation), open it in the codec lab, and quantise or otherwise edit it
 - [ ] Save a score as a sound: upload the `.sprs` (`POST /blobs`), then register it (the form already handles `.sprs` URLs). Plays of a codec sound's rendered preview aren't recorded in the score (a `blob:` URL), and a score can't contain a codec sound (a sampler can't play a document): nesting documents would need the codec to support it
 - [ ] The 3-d plot's segment loader (`audio/segments.ts`) and the codec's (`codec/resources.ts`) could share one cache
-- [ ] `<codec-viewer>` timeline: zoom and scroll. A 30-minute score with a few short plays is hard to select precisely at full width. Also keyboard selection (it's pointer-only)
+- [ ] `<codec-viewer>` timeline: keyboard selection (it's pointer-only). Zoom and scroll are done (−/+, ctrl/⌘ + wheel, zoom to selection, `zoom`, `showRange()`)
 - [ ] Exported selections lose trailing silence: a sequencer ends when its last child does. The codec could give sequencers an optional `duration_seconds`
 - [ ] The score records when the user clicked (what they meant), not when the audio started, which lags by a fetch (range request or decode). Worth measuring that lag, and keeping both
 
@@ -82,7 +82,7 @@ The open questions in `codec/SPEC.md` come first, especially parameter overrides
 - [ ] Look at `/labs/codec` in a browser. The decoder, the WASM wrapper (under Node) and the dev server are verified, but nobody has heard it play or seen the viewer render yet.
 - [ ] Build the document in a Worker rather than in the AudioWorklet constructor, which blocks the audio thread while samplers precompute (convolution is the slow part)
 - [ ] Streaming voices for long sources and impulse responses (today leaf modules precompute their whole output)
-- [ ] `<codec-viewer>`: waveform of the rendered output; zoom; show which nodes are playing; edit parameters in place
+- [ ] `<codec-viewer>`: waveform of the rendered output; show which nodes are playing; lanes by group (e.g. a row per sample); tree limited to what's in view; edit parameters in place
 - [ ] Upstream `<codec-viewer>` to web-components. It imports its worklet through Vite (`?worker&url`), so it needs a bundler-neutral way to find it.
 - [ ] Higher-quality resampling (linear today)
 - [ ] `wasm-opt` the WebAssembly build (610 KB today)

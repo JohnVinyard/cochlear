@@ -14,6 +14,12 @@ import { encodeWav } from './wav';
 export const codecDocumentUrl = (sound: Pick<SoundResource, 'audio_url' | 'formats'>): string | null =>
     sound.formats.some((f) => f.mime_type === SPRS_MIME_TYPE && f.url === sound.audio_url) ? sound.audio_url : null;
 
+/** The sound's encodings as codec documents (its own audio first, if it's one), for <codec-viewer> */
+export const codecFormatUrls = (sound: Pick<SoundResource, 'audio_url' | 'formats'>): string[] => {
+    const urls = sound.formats.filter((f) => f.mime_type === SPRS_MIME_TYPE).map((f) => f.url);
+    return [...new Set(urls)].sort((a, b) => Number(b === sound.audio_url) - Number(a === sound.audio_url));
+};
+
 export interface CodecDocument {
     document: Record<string, unknown>;
     durationSeconds: number;

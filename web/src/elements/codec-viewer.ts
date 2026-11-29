@@ -5,6 +5,10 @@
  * Attributes:
  *   src         URL of a document to load
  *   max-depth   tree levels expanded initially (default 2); deeper nodes start collapsed
+ *   zoom        how many times the timeline is magnified, for each document it loads
+ *   timeline-height   the timeline's height in px when it has many lanes (default 160);
+ *               lanes grow with it (14px each by default) when there are few
+ *               (default 1: the whole document)
  *   wasm-src    the decoder (default /codec/cochlea_codec.wasm)
  *   base-url    for relative URIs in the document (default: `src`, else the page)
  *
@@ -12,9 +16,12 @@
  *   document    a document (object or JSON string), instead of `src`. Setting it resets the view.
  *   maxDepth    reflects `max-depth`
  *   selection   the selected span of time, { start_seconds, end_seconds } or null
+ *   zoom        how many times the timeline is magnified now (the attribute isn't updated)
+ *   visibleRange the span of time the timeline shows, { start_seconds, end_seconds }
  *
  * Methods:
  *   play(path?, fromSeconds?, untilSeconds?), playSelection(), stop()
+ *   showRange(startSeconds, endSeconds)   zooms and scrolls the timeline to a span
  *   update(document)   replaces the document but keeps the view (expanded nodes, the
  *                      selection, playback), e.g. for a document that grows as it's recorded
  *
@@ -23,15 +30,22 @@
  *   codec-error               detail: { path, message }
  *   codec-node-selected       detail: { path }
  *   codec-selection-changed   detail: { selection }  (as the user drags, and when it's set)
+ *   codec-view-changed        detail: { start_seconds, end_seconds }  (zoomed or scrolled)
  *
  * The timeline draws every leaf node (sampler, gammatone, ...) at the time it
  * plays; click a bar to find its node, or empty space to play from there.
  * Drag across it to select a span of time (drag an edge of the selection to
- * adjust it); the toolbar plays or clears it.
+ * adjust it); the toolbar plays, clears, or zooms to it. Zoom with the toolbar's
+ * −/+ or ctrl/⌘ + wheel, and scroll sideways to move along; while playing,
+ * the timeline follows the playhead.
+ * Events are colored by their type's strategy (./codec-event-styles.ts: a
+ * sampler's by sample, a gammatone's by frequency); click a legend entry to
+ * pick out its events.
  * Every node in the tree can be played on its own, in context. Selecting a
  * node that came from a `$ref` highlights everywhere its definition plays.
  */
 import { cssColor, THEME_CHANGE } from './cssColor';
+import { categoricalColor, eventStrategy, RAMP_CSS, rampColor, type EventContext } from './codec-event-styles';
 import {
     CodecFailure,
     CodecRuntime,
@@ -40,6 +54,15 @@ import {
     type OpenDocument,
     type Playback,
 } from '../codec/runtime';
+
+/** [min, max] (without spreading: documents can have a great many events) */
+const extent = (values: number[]): [number, number] =>
+    values.length ? values.reduce<[number, number]>(([lo, hi], v) => [Math.min(lo, v), Math.max(hi, v)], [Infinity, -Infinity]) : [0, 0];
+
+type LegendEntry =
+    | { kind: 'type'; type: string }
+    | { kind: 'ramp'; type: string; from: string; to: string }
+    | { kind: 'groups'; type: string; noun?: string; groups: { id: string; label: string; color: string; count: number }[] };
 
 /** A span of document time */
 export interface Selection {
@@ -50,6 +73,12 @@ export interface Selection {
 const COMMON_KEYS = new Set(['type', 'label', 'meta']);
 const CHILDREN_PAGE = 200;
 const MAX_LANES = 48;
+/** Legend entries per type, before "+N more" */
+const MAX_LEGEND_GROUPS = 12;
+/** The most the timeline can be zoomed: down to this many seconds across */
+const MIN_VISIBLE_SECONDS = 0.01;
+const MAX_ZOOM = 16384;
+const DEFAULT_TIMELINE_HEIGHT = 160;
 const TYPE_COLORS: Record<string, string> = { sequencer: '#8b8fa3', sampler: '#3b6fe0', 'org.cochlea.gammatone': '#d9822b' };
 const EXTRA_COLORS = ['#2f9e72', '#b04ad0', '#c9453a', '#3aa6b9', '#9a7b20'];
 
@@ -129,7 +158,12 @@ button:hover { border-color: var(--accent, #3b6fe0); }
          border: 1px solid currentColor; border-radius: 6px; padding: 8px; margin: 8px 0; }
 .timeline { position: relative; border: 1px solid var(--border, #d0d4db); border-radius: 6px; overflow: hidden;
             background: var(--panel, #f6f7f9); margin-bottom: 10px; }
-canvas { display: block; width: 100%; cursor: crosshair; touch-action: pan-y; }
+.scroller { overflow-x: auto; overflow-y: hidden; }
+canvas { display: block; position: sticky; left: 0; cursor: crosshair; touch-action: pan-x pan-y; }
+.spacer { height: 1px; }
+.zoom { display: inline-flex; gap: 4px; align-items: center; }
+.zoom button { padding: 0 8px; line-height: 20px; }
+.zoom .level { font-size: 12px; color: var(--muted, #6b7280); font-variant-numeric: tabular-nums; min-width: 2.5em; }
 .ruler { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted, #6b7280); padding: 0 4px; }
 .tree { font-size: 13px; }
 .row { display: flex; gap: 6px; align-items: baseline; padding: 1px 4px; border-radius: 4px; cursor: default;
@@ -146,7 +180,14 @@ canvas { display: block; width: 100%; cursor: crosshair; touch-action: pan-y; }
 .play { padding: 0 6px; font-size: 11px; line-height: 16px; }
 .children { margin-left: 16px; border-left: 1px solid var(--border, #d0d4db); padding-left: 4px; }
 .collapsed { color: var(--muted, #6b7280); cursor: pointer; font-size: 12px; }
-.legend { display: inline-flex; gap: 10px; font-size: 12px; }
+.legend { display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; font-size: 12px; margin-bottom: 6px; }
+.legend:empty { display: none; }
+.legend .type { font-weight: 600; }
+.legend .group { cursor: pointer; border-radius: 4px; padding: 0 3px; }
+.legend .group:hover { background: var(--panel, #f6f7f9); }
+.legend .group.on { outline: 1px solid var(--accent, #3b6fe0); }
+.legend .more { color: var(--muted, #6b7280); }
+.ramp { display: inline-block; width: 64px; height: 8px; border-radius: 2px; vertical-align: 0; background: ${RAMP_CSS}; }
 .selection { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-variant-numeric: tabular-nums; }
 .selection .hint { color: var(--muted, #6b7280); }
 button.clear { padding: 0 6px; line-height: 18px; }
@@ -155,7 +196,7 @@ button.clear { padding: 0 6px; line-height: 18px; }
 
 export class CodecViewer extends HTMLElement {
     static get observedAttributes() {
-        return ['src', 'max-depth', 'wasm-src', 'base-url'];
+        return ['src', 'max-depth', 'wasm-src', 'base-url', 'zoom', 'timeline-height'];
     }
 
     private _document: unknown = null;
@@ -182,6 +223,17 @@ export class CodecViewer extends HTMLElement {
     private suppressClick = false;
     /** When playing up to a time (the selection), where to stop */
     private stopAt: number | null = null;
+    private _zoom = 1;
+    /** The last visible range reported by codec-view-changed */
+    private reportedView = '';
+    /** Each leaf's color, from its type's strategy */
+    private colorOf = new Map<string, string>();
+    /** Each leaf's group id, for a categorical strategy */
+    private groupOf = new Map<string, string>();
+    /** Per leaf type, what the legend shows */
+    private legend: LegendEntry[] = [];
+    /** A group picked in the legend: only its events stand out */
+    private highlight: string | null = null;
 
     constructor() {
         super();
@@ -195,11 +247,18 @@ export class CodecViewer extends HTMLElement {
                     <button data-action="play-selection" hidden>▶ Play selection</button>
                     <button class="clear" data-action="clear-selection" title="Clear the selection" hidden>✕</button>
                 </span>
+                <span class="zoom" hidden>
+                    <button data-action="zoom-out" title="Zoom out">−</button>
+                    <span class="level"></span>
+                    <button data-action="zoom-in" title="Zoom in (or ctrl/⌘ + wheel)">+</button>
+                    <button data-action="zoom-fit" title="Show the whole document">Fit</button>
+                    <button data-action="zoom-selection" title="Zoom to the selection" hidden>Zoom to selection</button>
+                </span>
                 <span class="status"></span>
-                <span class="legend"></span>
             </div>
+            <div class="legend"></div>
             <div class="error" hidden></div>
-            <div class="timeline" hidden><canvas></canvas><div class="ruler"></div></div>
+            <div class="timeline" hidden><div class="scroller"><canvas></canvas><div class="spacer"></div></div><div class="ruler"></div></div>
             <div class="tree"></div>`;
         this.shadowRoot!.addEventListener('click', (e) => this.onClick(e as MouseEvent));
         const canvas = this.shadowRoot!.querySelector('canvas')!;
@@ -207,6 +266,9 @@ export class CodecViewer extends HTMLElement {
         canvas.addEventListener('pointermove', (e) => this.onPointerMove(e, canvas));
         canvas.addEventListener('pointerup', (e) => this.onPointerUp(e, canvas));
         canvas.addEventListener('pointercancel', () => (this.drag = null));
+        const scroller = this.shadowRoot!.querySelector<HTMLElement>('.scroller')!;
+        scroller.addEventListener('scroll', () => this.drawTimeline());
+        scroller.addEventListener('wheel', (e) => this.onWheel(e, canvas), { passive: false });
     }
 
     private onThemeChange = () => this.drawTimeline();
@@ -225,13 +287,38 @@ export class CodecViewer extends HTMLElement {
 
     attributeChangedCallback(name: string, old: string | null, value: string | null) {
         if (old === value) return;
-        if (name === 'max-depth') {
+        if (name === 'timeline-height') {
+            this.drawTimeline();
+        } else if (name === 'max-depth') {
             this.expanded.clear();
             this.renderTree();
         } else if (name === 'src' && value && this.isConnected) {
             this._document = null;
             this.load();
+        } else if (name === 'zoom') {
+            const z = Number(value ?? 1);
+            if (z !== this._zoom) this.setZoom(Number.isFinite(z) ? z : 1);
         }
+    }
+
+    get zoom(): number {
+        return this._zoom;
+    }
+
+    set zoom(z: number) {
+        this.setZoom(z);
+    }
+
+    get visibleRange(): Selection {
+        const { start, span } = this.view();
+        return { start_seconds: start, end_seconds: start + span };
+    }
+
+    /** Zooms and scrolls the timeline so it shows [start, end) */
+    showRange(startSeconds: number, endSeconds: number) {
+        const duration = this.duration;
+        const span = Math.max(endSeconds - startSeconds, MIN_VISIBLE_SECONDS);
+        this.setZoom(duration / span, startSeconds, 0);
     }
 
     get maxDepth(): number {
@@ -265,6 +352,55 @@ export class CodecViewer extends HTMLElement {
 
     set selection(s: Selection | null) {
         this.setSelection(s && s.end_seconds > s.start_seconds ? { ...s } : null);
+    }
+
+    private get duration(): number {
+        return Math.max(this.open?.description.duration_seconds ?? 0, 1e-6);
+    }
+
+    private get scroller(): HTMLElement {
+        return this.shadowRoot!.querySelector<HTMLElement>('.scroller')!;
+    }
+
+    /** The span of document time the timeline shows */
+    private view(): { start: number; span: number } {
+        const duration = this.duration;
+        const span = duration / this._zoom;
+        const scroller = this.scroller;
+        const full = scroller.clientWidth * this._zoom;
+        const start = full > 0 ? (scroller.scrollLeft / full) * duration : 0;
+        return { start: Math.min(Math.max(start, 0), duration - span), span };
+    }
+
+    private get maxZoom(): number {
+        return Math.max(1, Math.min(MAX_ZOOM, this.duration / MIN_VISIBLE_SECONDS));
+    }
+
+    /**
+     * Magnifies the timeline `zoom` times, keeping document time `at`
+     * (default: the middle of the view) at `fraction` of the way across it
+     */
+    private setZoom(zoom: number, at?: number, fraction = 0.5) {
+        const z = Math.min(Math.max(zoom, 1), this.open ? this.maxZoom : MAX_ZOOM);
+        const { start, span } = this.view();
+        const anchor = at ?? start + span * fraction;
+        this._zoom = z;
+        const scroller = this.scroller;
+        const width = scroller.clientWidth;
+        this.shadowRoot!.querySelector<HTMLElement>('.spacer')!.style.width = `${width * z}px`;
+        scroller.scrollLeft = (anchor / this.duration) * width * z - fraction * width;
+        this.renderZoom();
+        this.drawTimeline();
+    }
+
+    private onWheel(e: WheelEvent, canvas: HTMLCanvasElement) {
+        if (!this.open || !(e.ctrlKey || e.metaKey)) return;
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const fraction = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1);
+        const { start, span } = this.view();
+        const delta = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 16 : e.deltaY;
+        this.setZoom(this._zoom * Math.exp(-delta * 0.003), start + span * fraction, fraction);
     }
 
     private get runtime() {
@@ -301,8 +437,12 @@ export class CodecViewer extends HTMLElement {
                 },
             });
             if (token !== this.loadToken) return;
+            const fresh = this.open === null;
             this.open = open;
             this.index(open);
+            this.renderAll();
+            // a new document starts at its beginning, at the zoom asked for
+            if (fresh) this.setZoom(Number(this.getAttribute('zoom') ?? 1) || 1, 0, 0);
             const d = open.description;
             if (this.selected && !open.node(this.selected)) this.selected = null;
             // a selection beyond the (new) end is clamped, or dropped
@@ -371,6 +511,84 @@ export class CodecViewer extends HTMLElement {
             ends[lane] = leaf.start_seconds + leaf.duration_seconds;
             (this.lanes[lane] ??= []).push(leaf);
         }
+        this.styleEvents(leaves);
+    }
+
+    /** Colors each leaf by its type's strategy, and gathers the legend */
+    private styleEvents(leaves: NodeLayout[]) {
+        this.colorOf.clear();
+        this.groupOf.clear();
+        this.legend = [];
+        const resolve = (value: unknown): unknown => {
+            for (let i = 0; i < 16; i++) {
+                const ref = (value as { $ref?: unknown } | null)?.$ref;
+                if (typeof ref !== 'string' || !ref.startsWith('#')) return value;
+                value = resolvePointer(this.parsed, ref.slice(1));
+            }
+            return value;
+        };
+        const byType = new Map<string, NodeLayout[]>();
+        for (const n of leaves) {
+            const list = byType.get(n.type);
+            if (list) list.push(n);
+            else byType.set(n.type, [n]);
+        }
+        let colors = 0;
+        for (const [type, nodes] of byType) {
+            const strategy = eventStrategy(type);
+            const context = (node: NodeLayout): EventContext => ({
+                node,
+                json: (resolvePointer(this.parsed, node.source) ?? {}) as Record<string, unknown>,
+                resolve,
+            });
+            if (strategy?.kind === 'categorical') {
+                const groups = new Map<string, { id: string; label: string; color: string; count: number }>();
+                for (const n of nodes) {
+                    const ctx = context(n);
+                    const key = strategy.key(ctx);
+                    if (key === null) {
+                        this.colorOf.set(n.path, colorFor(type));
+                        continue;
+                    }
+                    let group = groups.get(key);
+                    if (!group) {
+                        group = {
+                            id: `g${colors}`,
+                            label: strategy.describe?.(key, ctx) ?? key,
+                            color: categoricalColor(colors++),
+                            count: 0,
+                        };
+                        groups.set(key, group);
+                    }
+                    group.count++;
+                    this.colorOf.set(n.path, group.color);
+                    this.groupOf.set(n.path, group.id);
+                }
+                this.legend.push({ kind: 'groups', type, noun: strategy.noun, groups: [...groups.values()] });
+            } else if (strategy?.kind === 'continuous') {
+                const values = nodes.map((n) => strategy.value(context(n)));
+                const log = strategy.scale === 'log';
+                const scaled = values.map((v) => (v === null ? null : log ? Math.log(Math.max(v, 1e-12)) : v));
+                const known = scaled.filter((v): v is number => v !== null);
+                const [lo, hi] = extent(known);
+                nodes.forEach((n, i) => {
+                    const v = scaled[i];
+                    this.colorOf.set(n.path, v === null || v === undefined ? colorFor(type) : rampColor(hi > lo ? (v - lo) / (hi - lo) : 0.5));
+                });
+                const raw = values.filter((v): v is number => v !== null);
+                const [min, max] = extent(raw);
+                this.legend.push({
+                    kind: 'ramp',
+                    type,
+                    from: raw.length ? strategy.format(min) : '',
+                    to: raw.length ? strategy.format(max) : '',
+                });
+            } else {
+                for (const n of nodes) this.colorOf.set(n.path, colorFor(type));
+                this.legend.push({ kind: 'type', type });
+            }
+        }
+        if (this.highlight && ![...this.groupOf.values()].includes(this.highlight)) this.highlight = null;
     }
 
     // -- playback -------------------------------------------------------------
@@ -419,6 +637,14 @@ export class CodecViewer extends HTMLElement {
 
     private tick() {
         if (this.playback && this.stopAt !== null && this.playback.position() >= this.stopAt) return this.stop();
+        // zoomed in, the view turns the page when the playhead reaches its edge
+        if (this.playback && this._zoom > 1) {
+            const position = this.playback.position();
+            const { start, span } = this.view();
+            if (position < start || position >= start + span) {
+                this.scroller.scrollLeft = (position / this.duration) * this.scroller.clientWidth * this._zoom;
+            }
+        }
         this.drawTimeline();
         if (this.playback) this.frame = requestAnimationFrame(() => this.tick());
     }
@@ -438,6 +664,18 @@ export class CodecViewer extends HTMLElement {
                 return this.playback && this.stopAt !== null ? this.stop() : this.playSelection();
             case 'clear-selection':
                 return this.setSelection(null);
+            case 'zoom-in':
+                return this.setZoom(this._zoom * 2);
+            case 'zoom-out':
+                return this.setZoom(this._zoom / 2);
+            case 'zoom-fit':
+                return this.setZoom(1);
+            case 'zoom-selection':
+                return this._selection && this.showRange(this._selection.start_seconds, this._selection.end_seconds);
+            case 'highlight':
+                this.highlight = el.dataset.group === this.highlight ? null : (el.dataset.group ?? null);
+                this.renderLegend();
+                return this.drawTimeline();
             case 'play':
                 return this.playingPath === path ? this.stop() : this.play(path);
             case 'toggle':
@@ -454,17 +692,18 @@ export class CodecViewer extends HTMLElement {
     /** The document time under the pointer, within the document */
     private timeAt(e: MouseEvent, canvas: HTMLCanvasElement): number {
         const rect = canvas.getBoundingClientRect();
+        const { start, span } = this.view();
         const duration = this.open?.description.duration_seconds ?? 0;
-        return Math.min(Math.max(((e.clientX - rect.left) / rect.width) * duration, 0), duration);
+        return Math.min(Math.max(start + ((e.clientX - rect.left) / rect.width) * span, 0), duration);
     }
 
     /** Which edge of the selection (if any) is within a few pixels of the pointer */
     private edgeAt(e: MouseEvent, canvas: HTMLCanvasElement): 'start' | 'end' | null {
         const s = this._selection;
-        const duration = this.open?.description.duration_seconds;
-        if (!s || !duration) return null;
+        if (!s || !this.open) return null;
         const rect = canvas.getBoundingClientRect();
-        const x = (t: number) => rect.left + (t / duration) * rect.width;
+        const { start, span } = this.view();
+        const x = (t: number) => rect.left + ((t - start) / span) * rect.width;
         if (Math.abs(e.clientX - x(s.start_seconds)) <= 5) return 'start';
         if (Math.abs(e.clientX - x(s.end_seconds)) <= 5) return 'end';
         return null;
@@ -520,10 +759,10 @@ export class CodecViewer extends HTMLElement {
         }
         if (!this.open) return;
         const rect = canvas.getBoundingClientRect();
-        const t = ((e.clientX - rect.left) / rect.width) * this.open.description.duration_seconds;
+        const t = this.timeAt(e, canvas);
         const laneHeight = rect.height / Math.max(this.lanes.length, 1);
         const lane = this.lanes[Math.floor((e.clientY - rect.top) / laneHeight)] ?? [];
-        const slop = (4 / rect.width) * this.open.description.duration_seconds;
+        const slop = (4 / rect.width) * this.view().span;
         const hit = lane.find((n) => t >= n.start_seconds - slop && t <= n.start_seconds + n.duration_seconds + slop);
         if (hit) this.select(hit.path, true);
         else this.play(undefined, t);
@@ -556,15 +795,45 @@ export class CodecViewer extends HTMLElement {
         error.hidden = !this.error;
         error.textContent = this.error ?? '';
         root.querySelector<HTMLElement>('.timeline')!.hidden = !this.open;
-        const types = [...new Set(this.open?.description.nodes.map((n) => n.type) ?? [])];
-        root.querySelector('.legend')!.innerHTML = types
-            .map((t) => `<span><span class="swatch" style="background:${colorFor(t)}"></span>${escape(t)}</span>`)
-            .join('');
+        this.renderLegend();
+        this.renderZoom();
         this.setStatus(this.status);
         this.renderToolbar();
         this.renderSelection();
         this.renderTree();
         this.drawTimeline();
+    }
+
+    private renderLegend() {
+        const swatch = (color: string) => `<span class="swatch" style="background:${color}"></span>`;
+        this.shadowRoot!.querySelector('.legend')!.innerHTML = !this.open
+            ? ''
+            : this.legend
+                  .map((entry) => {
+                      if (entry.kind === 'type') return `<span>${swatch(colorFor(entry.type))}${escape(entry.type)}</span>`;
+                      if (entry.kind === 'ramp') {
+                          return `<span><span class="type">${escape(entry.type)}</span> ${escape(entry.from)} <span class="ramp"></span> ${escape(entry.to)}</span>`;
+                      }
+                      const shown = entry.groups.slice(0, MAX_LEGEND_GROUPS);
+                      const hidden = entry.groups.length - shown.length;
+                      return `<span class="type">${escape(entry.type)}</span>${shown
+                          .map(
+                              (g) =>
+                                  `<span class="group${g.id === this.highlight ? ' on' : ''}" data-action="highlight" data-group="${escape(g.id)}"
+                                      title="${g.count} event${g.count === 1 ? '' : 's'}: click to pick them out">${swatch(g.color)}${escape(g.label)}</span>`
+                          )
+                          .join('')}${hidden > 0 ? `<span class="more">+${hidden} more ${escape(entry.noun ?? 'groups')}</span>` : ''}`;
+                  })
+                  .join('');
+    }
+
+    private renderZoom() {
+        const root = this.shadowRoot!;
+        root.querySelector<HTMLElement>('.zoom')!.hidden = !this.open;
+        root.querySelector('.zoom .level')!.textContent = `${Number(this._zoom.toPrecision(3))}×`;
+        root.querySelector<HTMLButtonElement>('[data-action="zoom-out"]')!.disabled = this._zoom <= 1;
+        root.querySelector<HTMLButtonElement>('[data-action="zoom-fit"]')!.disabled = this._zoom <= 1;
+        root.querySelector<HTMLButtonElement>('[data-action="zoom-in"]')!.disabled = this._zoom >= this.maxZoom;
     }
 
     private renderSelection() {
@@ -579,6 +848,7 @@ export class CodecViewer extends HTMLElement {
             : '';
         root.querySelector<HTMLElement>('[data-action="play-selection"]')!.hidden = !s;
         root.querySelector<HTMLElement>('[data-action="clear-selection"]')!.hidden = !s;
+        root.querySelector<HTMLElement>('[data-action="zoom-selection"]')!.hidden = !s;
         this.renderToolbar();
     }
 
@@ -627,6 +897,7 @@ export class CodecViewer extends HTMLElement {
                 children.length ? (expanded ? '▾' : '▸') : '·'
             }</span>
             <button class="play" data-action="play" data-path="${escape(path)}" title="Play this node in context">▶</button>
+            ${children.length ? '' : `<span class="swatch" style="background:${this.colorOf.get(path) ?? colorFor(layout.type)}"></span>`}
             <span class="type" style="color:${colorFor(layout.type)}">${escape(layout.type)}</span>
             ${layout.label ? `<span class="label">${escape(layout.label)}</span>` : ''}
             ${layout.reference ? `<span class="ref" title="${escape(`defined at ${layout.source}`)}">↪ ${escape(refName(layout.reference))}</span>` : ''}
@@ -652,17 +923,23 @@ export class CodecViewer extends HTMLElement {
         const canvas = this.shadowRoot!.querySelector('canvas')!;
         const ruler = this.shadowRoot!.querySelector('.ruler')!;
         if (!this.open) return;
-        const duration = Math.max(this.open.description.duration_seconds, 1e-6);
+        const scroller = this.scroller;
         const lanes = Math.max(this.lanes.length, 1);
-        const laneHeight = Math.max(3, Math.min(14, Math.floor(160 / lanes)));
-        const width = canvas.clientWidth || this.clientWidth || 600;
+        const budget = Number(this.getAttribute('timeline-height')) || DEFAULT_TIMELINE_HEIGHT;
+        const laneHeight = Math.max(3, Math.min((14 * budget) / DEFAULT_TIMELINE_HEIGHT, Math.floor(budget / lanes)));
+        const width = scroller.clientWidth || this.clientWidth || 600;
+        const spacer = this.shadowRoot!.querySelector<HTMLElement>('.spacer')!;
+        if (spacer.style.width !== `${width * this._zoom}px`) spacer.style.width = `${width * this._zoom}px`;
+        const { start, span } = this.view();
         const height = lanes * laneHeight;
         const dpr = window.devicePixelRatio || 1;
         if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
             canvas.width = Math.round(width * dpr);
             canvas.height = Math.round(height * dpr);
+            canvas.style.width = `${width}px`;
             canvas.style.height = `${height}px`;
         }
+        const xOf = (t: number) => ((t - start) / span) * width;
         const g = canvas.getContext('2d')!;
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.clearRect(0, 0, width, height);
@@ -671,21 +948,24 @@ export class CodecViewer extends HTMLElement {
         const source = this.selected ? this.open.node(this.selected)?.source : undefined;
         const shared = source?.startsWith('/defs/') ? source : undefined;
         const inSelection = (n: NodeLayout) =>
-            !this.selected || within(n.path, this.selected) || (shared !== undefined && within(n.source, shared));
+            (!this.selected || within(n.path, this.selected) || (shared !== undefined && within(n.source, shared))) &&
+            (!this.highlight || this.groupOf.get(n.path) === this.highlight);
+        const end = start + span;
         this.lanes.forEach((lane, i) => {
             for (const n of lane) {
+                if (n.start_seconds > end || n.start_seconds + n.duration_seconds < start) continue;
                 g.globalAlpha = inSelection(n) ? 0.9 : 0.15;
-                g.fillStyle = colorFor(n.type);
-                const x = (n.start_seconds / duration) * width;
-                const w = Math.max(1.5, (n.duration_seconds / duration) * width);
+                g.fillStyle = this.colorOf.get(n.path) ?? colorFor(n.type);
+                const x = xOf(n.start_seconds);
+                const w = Math.max(1.5, (n.duration_seconds / span) * width);
                 g.fillRect(x, i * laneHeight + 1, w, laneHeight - 2);
             }
         });
         g.globalAlpha = 1;
         const sel = this._selection;
         if (sel) {
-            const x0 = (sel.start_seconds / duration) * width;
-            const x1 = (sel.end_seconds / duration) * width;
+            const x0 = xOf(sel.start_seconds);
+            const x1 = xOf(sel.end_seconds);
             g.fillStyle = cssColor(this, '--accent', '#3b6fe0');
             g.globalAlpha = 0.18;
             g.fillRect(x0, 0, x1 - x0, height);
@@ -695,11 +975,16 @@ export class CodecViewer extends HTMLElement {
             g.globalAlpha = 1;
         }
         if (this.playback) {
-            const x = (this.playback.position() / duration) * width;
+            const x = xOf(this.playback.position());
             g.fillStyle = cssColor(this, '--danger', '#d13b3b');
             g.fillRect(x, 0, 1.5, height);
         }
-        ruler.innerHTML = [0, 0.25, 0.5, 0.75, 1].map((f) => `<span>${seconds(f * duration)}</span>`).join('');
+        ruler.innerHTML = [0, 0.25, 0.5, 0.75, 1].map((f) => `<span>${seconds(start + f * span)}</span>`).join('');
+        const view = `${start}:${span}`;
+        if (view !== this.reportedView) {
+            this.reportedView = view;
+            this.dispatchEvent(new CustomEvent('codec-view-changed', { detail: this.visibleRange }));
+        }
     }
 }
 

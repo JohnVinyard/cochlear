@@ -7,7 +7,7 @@ import { AnnotationTimeline } from '../elements/AnnotationTimeline';
 import { AudioView, playSpan } from '../elements/AudioView';
 import { SoundTimeseries } from '../elements/TimeseriesViews';
 import { SimilarSegments, VectorLanes } from '../vectors/VectorSearch';
-import { codecDocumentUrl, probeCodecDocument, useRenderedAudio } from '../codec/sounds';
+import { codecDocumentUrl, codecFormatUrls, probeCodecDocument, useRenderedAudio } from '../codec/sounds';
 import type { CodecViewer } from '../elements/codec-viewer';
 import '../elements/codec-viewer';
 import { StarButton } from '../favorites';
@@ -132,9 +132,13 @@ export const SoundPage = () => {
     const codecViewer = useRef<CodecViewer | null>(null);
     const [chosenView, setView] = useState<View | null>(null);
     const [query, setQuery] = useState<AnnotationResource | null>(null);
+    const [chosenCodecUrl, setCodecUrl] = useState<string | null>(null);
 
     // a sound whose audio is a codec document is shown as one, and rendered for a waveform or spectrogram
     const codecUrl = sound.data ? codecDocumentUrl(sound.data) : null;
+    // any of its formats that's a codec document can be shown in the codec viewer (its own audio, by default)
+    const codecUrls = sound.data ? codecFormatUrls(sound.data) : [];
+    const viewerUrl = chosenCodecUrl && codecUrls.includes(chosenCodecUrl) ? chosenCodecUrl : (codecUrls[0] ?? null);
     const view: View = chosenView ?? (codecUrl ? 'codec' : 'time-series');
     const rendered = useRenderedAudio(codecUrl, view !== 'codec');
     const audioSrc = codecUrl ? rendered.url : (sound.data?.audio_url ?? null);
@@ -205,19 +209,26 @@ export const SoundPage = () => {
                 {s.info_url && <> · <a href={s.info_url}>info</a></>} · added by <ApiLink href={s.links.created_by!.href}>user {s.created_by}</ApiLink>
                 {s.links.delete && <> · <button className="link danger" onClick={remove}>delete</button></>}
             </p>
-            <SoundFormats sound={s} />
+            <SoundFormats
+                sound={s}
+                shownCodecUrl={view === 'codec' ? viewerUrl : null}
+                onShowCodec={(url) => {
+                    setCodecUrl(url);
+                    setView('codec');
+                }}
+            />
             <div className="row">
-                {codecUrl && (
+                {viewerUrl && (
                     <button className={view === 'codec' ? '' : 'secondary'} onClick={() => setView('codec')}
-                        title="The sound is a cochlea codec document">Codec</button>
+                        title={codecUrl ? 'The sound is a cochlea codec document' : 'The sound is also encoded as a cochlea codec document'}>Codec</button>
                 )}
                 <button className={view === 'time-series' ? '' : 'secondary'} onClick={() => setView('time-series')}
                     title={codecUrl ? 'Renders the document to audio, in the browser' : undefined}>Waveform</button>
                 <button className={view === 'spectrogram' ? '' : 'secondary'} onClick={() => setView('spectrogram')}
                     title={codecUrl ? 'Renders the document to audio, in the browser' : undefined}>Spectrogram</button>
             </div>
-            {view === 'codec' && codecUrl ? (
-                <codec-viewer ref={codecViewer} src={codecUrl} max-depth="1" />
+            {view === 'codec' && viewerUrl ? (
+                <codec-viewer ref={codecViewer} src={viewerUrl} max-depth="1" timeline-height="320" />
             ) : audioSrc ? (
                 <AudioView id={`audio-view-${s.id}`} ref={audioView} src={audioSrc} view={view === 'codec' ? 'time-series' : view} />
             ) : rendered.error ? (
@@ -251,15 +262,41 @@ const formatMetadata = (key: string, value: unknown): string => {
     return `${key.replace(/_/g, ' ')}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`;
 };
 
-/** Other encodings of the sound (sound_formats), if it has any */
-const SoundFormats = ({ sound }: { sound: SoundResource }) =>
+/**
+ * Other encodings of the sound (sound_formats), if it has any. A codec
+ * document opens in the codec viewer (a modified click still follows the link).
+ */
+const SoundFormats = ({
+    sound,
+    shownCodecUrl,
+    onShowCodec,
+}: {
+    sound: SoundResource;
+    shownCodecUrl: string | null;
+    onShowCodec: (url: string) => void;
+}) =>
     sound.formats.length ? (
         <p className="muted formats">
             Also as{' '}
             {sound.formats.map((f, i) => (
                 <span key={f.id}>
                     {i > 0 && ' · '}
-                    <a href={f.url}>{f.mime_type}</a>
+                    {f.mime_type === SPRS_MIME_TYPE ? (
+                        <a
+                            href={f.url}
+                            className={f.url === shownCodecUrl ? 'current' : undefined}
+                            title="Show in the codec viewer"
+                            onClick={(e) => {
+                                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                                e.preventDefault();
+                                onShowCodec(f.url);
+                            }}
+                        >
+                            {f.mime_type}
+                        </a>
+                    ) : (
+                        <a href={f.url}>{f.mime_type}</a>
+                    )}
                     {Object.keys(f.metadata).length > 0 &&
                         ` (${Object.entries(f.metadata)
                             .map(([k, v]) => formatMetadata(k, v))

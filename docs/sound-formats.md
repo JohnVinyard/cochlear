@@ -51,7 +51,9 @@ waveform or spectrogram. Bots render it to analyse it (featurebot does, with
 ```
 
 A codec format at a *different* URL is just another encoding of an ordinary
-sound.
+sound: its waveform and spectrogram still come from `audio_url`, but clicking
+the format on the sound's page opens it in the codec viewer, where it can be
+played.
 
 Common media types: `audio/wav`, `audio/flac`, `audio/mpeg` (MP3),
 `audio/ogg` (Vorbis or Opus in Ogg), `audio/opus`, `audio/mp4` (AAC, ALAC),
