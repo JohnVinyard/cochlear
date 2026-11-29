@@ -1,13 +1,12 @@
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router';
-import { AuthProvider, logOut, useAuth } from './auth';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import { AuthProvider, useAuth } from './auth';
+import { Header } from './Header';
 import { AnnotationPage, AnnotationsPage } from './pages/Annotations';
 import { ApiDocsPage } from './pages/ApiDocs';
 import { CodecLab } from './pages/CodecLab';
 import { FavoritesPage } from './pages/Favorites';
 import { ScorePage } from './pages/Score';
-import { RecordButton } from './score/RecordButton';
 import { ScoreBar } from './score/ScoreBar';
-import { useScore } from './score/store';
 import { LabsPage } from './pages/Labs';
 import { LoginPage } from './pages/Login';
 import { SchemaPage, SchemasPage } from './pages/Schemas';
@@ -52,16 +51,6 @@ export const App = () => (
     </AuthProvider>
 );
 
-/** "Score" in the nav, with a red dot while recording */
-const ScoreLink = () => {
-    const { recording } = useScore();
-    return (
-        <NavLink to="/score" title={recording ? 'Recording what you play' : undefined}>
-            Score{recording && <span className="rec" aria-label=" (recording)"> ●</span>}
-        </NavLink>
-    );
-};
-
 const Layout = () => {
     const { user, loading } = useAuth();
     const { pathname } = useLocation();
@@ -69,21 +58,7 @@ const Layout = () => {
     if (!user) return <LoginPage />;
     return (
         <>
-            <header className="nav">
-                <strong className="brand">cochlea</strong>
-                <NavLink to="/sounds" end>Sounds</NavLink>
-                <NavLink to="/annotations" end>Annotations</NavLink>
-                <NavLink to="/annotation-schemas" end>Schemas</NavLink>
-                <NavLink to="/favorites">Favorites</NavLink>
-                <ScoreLink />
-                <NavLink to="/api-docs">API</NavLink>
-                <NavLink to="/labs" end>Labs</NavLink>
-                <span className="spacer" />
-                <RecordButton />
-                <NavLink to="/me">{user.email}</NavLink>
-                <NavLink to="/api-keys">API keys</NavLink>
-                <button className="link" onClick={() => logOut()}>Sign out</button>
-            </header>
+            <Header email={user.email} />
             {/* the API reference has its own sidebar layout, and wants the whole width */}
             <main className={pathname.startsWith('/api-docs') ? 'page wide' : 'page'}>
                 <Outlet />

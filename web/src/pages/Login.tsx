@@ -19,7 +19,7 @@ export const LoginPage = () => {
 
     return (
         <main className="page narrow">
-            <h1>cochlea</h1>
+            <h1>cochlear</h1>
             <p className="muted">Describe audio on the internet.</p>
             <form onSubmit={submit(false)} className="stack">
                 <label>Email <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>

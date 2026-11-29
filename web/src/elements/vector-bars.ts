@@ -18,6 +18,8 @@
  */
 
 /** Between bars, and the smallest a bar may be before switching to bands */
+import { cssColor, THEME_CHANGE } from './cssColor';
+
 const GAP = 2;
 const MIN_BAR = 2;
 
@@ -36,11 +38,8 @@ export class VectorBars extends HTMLElement {
             <style>
                 :host {
                     display: inline-block; position: relative; vertical-align: middle;
-                    --color: var(--vector-bars-color, #2a78d6);
-                    --baseline: var(--vector-bars-baseline, #c3c2b7);
-                }
-                @media (prefers-color-scheme: dark) {
-                    :host { --color: var(--vector-bars-color, #3987e5); --baseline: var(--vector-bars-baseline, #383835); }
+                    --color: var(--vector-bars-color, light-dark(#2a78d6, #3987e5));
+                    --baseline: var(--vector-bars-baseline, light-dark(#c3c2b7, #383835));
                 }
                 canvas { display: block; cursor: crosshair; }
                 .tip { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); display: none;
@@ -68,8 +67,15 @@ export class VectorBars extends HTMLElement {
         this.draw();
     }
 
+    private redraw = () => this.draw();
+
     connectedCallback() {
+        window.addEventListener(THEME_CHANGE, this.redraw);
         this.draw();
+    }
+
+    disconnectedCallback() {
+        window.removeEventListener(THEME_CHANGE, this.redraw);
     }
 
     attributeChangedCallback() {
@@ -126,9 +132,8 @@ export class VectorBars extends HTMLElement {
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.clearRect(0, 0, width, height);
         if (!n) return;
-        const style = getComputedStyle(this);
-        const color = style.getPropertyValue('--color').trim() || '#2a78d6';
-        const baseline = style.getPropertyValue('--baseline').trim() || '#c3c2b7';
+        const color = cssColor(this, '--color', '#2a78d6');
+        const baseline = cssColor(this, '--baseline', '#c3c2b7');
         const span = hi - lo || 1;
         const y = (v: number) => ((hi - v) / span) * (height - 1);
         const zero = y(0);

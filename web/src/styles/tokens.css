@@ -1,0 +1,110 @@
+/*
+ * Design tokens.  Everything else in the stylesheet should reach for these
+ * rather than literal values, so that sweeping changes happen here.
+ *
+ * The short colour names (--bg, --fg, --muted, --border, --panel, --accent,
+ * --danger) are also read from inside the shadow DOM of our custom elements
+ * (src/elements/*.ts), so treat them as a public API: rename with care.
+ *
+ * Breakpoints can't be custom properties (media queries don't read them), so
+ * they're documented here and repeated literally:
+ *   --bp-sm   640px   phones          up to 639px
+ *   --bp-lg  1024px   tablets         640px to 1023px; desktop from 1024px
+ */
+:root {
+    /*
+     * The theme: follows the system unless someone picks one with the header's
+     * toggle, which sets data-theme on <html> (src/theme.ts).  Colours are
+     * light-dark(light, dark) pairs, resolved by color-scheme, which is
+     * inherited, so they work inside custom elements' shadow DOM too.
+     */
+    color-scheme: light dark;
+
+    /* ---- colour: surfaces and ink ---- */
+    --bg: light-dark(#ffffff, #15171b);         /* page */
+    --panel: light-dark(#f6f7f9, #1d2026);      /* raised / inset surfaces */
+    --fg: light-dark(#1b1d21, #e6e7ea);         /* body text */
+    --muted: light-dark(#6b7280, #9aa0aa);      /* secondary text */
+    --border: light-dark(#e2e4e9, #2b2f36);
+    --accent: light-dark(#3b6fe0, #6f98ff);     /* links, primary buttons, focus */
+    --on-accent: #ffffff;                       /* text on an --accent (or --danger / --record) fill */
+    --danger: light-dark(#d13b3b, #ff6b6b);
+    --record: #e5484d;                          /* the score's record dot / button */
+    --star: #eda100;                            /* a favorited ★ */
+    --star-hover: #c98500;
+    --scrim: light-dark(rgba(15, 17, 21, 0.45), rgba(0, 0, 0, 0.55));   /* behind drawers and dialogs */
+    --swatch-ring: rgba(127, 127, 127, 0.35);
+
+    /* <vector-bars> (src/elements/vector-bars.ts) */
+    --vector-bars-color: light-dark(#2a78d6, #3987e5);
+    --vector-bars-baseline: light-dark(#c3c2b7, #383835);
+
+    /* an always-dark strip (the score bar), whatever the theme */
+    --inverse-bg: #1a1a19;
+    --inverse-fg: #f0efec;
+    --inverse-muted: #898781;
+    --inverse-subtle: #c3c2b7;
+    --inverse-accent: #8fb8ff;
+
+    /* ---- type ---- */
+    --font-sans: system-ui, -apple-system, sans-serif;
+    --font-mono: ui-monospace, monospace;
+    --text-2xs: 11px;
+    --text-xs: 12px;
+    --text-sm: 13px;
+    --text-md: 14px;            /* base */
+    --text-lg: 1.1em;           /* relative: a step up from its context */
+    --leading: 1.5;
+    --weight-medium: 500;
+    --weight-bold: 600;
+
+    /* ---- space ---- */
+    --space-3xs: 2px;
+    --space-2xs: 4px;
+    --space-xs: 6px;
+    --space-sm: 8px;
+    --space-md: 12px;
+    --space-lg: 16px;
+    --space-xl: 24px;
+    --space-2xl: 32px;
+    --gutter: var(--space-lg);  /* page side padding; tighter on phones */
+
+    /* ---- shape ---- */
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --radius-pill: 999px;
+    --border-width: 1px;
+    --focus-ring: 2px solid var(--accent);
+
+    /* ---- elevation ---- */
+    --shadow-drawer: -8px 0 24px light-dark(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.5));
+    --shadow-bar: 0 -1px 0 rgba(255, 255, 255, 0.10), 0 -4px 12px rgba(0, 0, 0, 0.25);
+
+    /* ---- layering ---- */
+    --z-bar: 20;                /* the score bar */
+    --z-header: 30;             /* the sticky header, and its drawer */
+
+    /* ---- layout ---- */
+    --page-max: 1100px;
+    --page-narrow: 480px;
+    --header-height: 48px;
+    --drawer-width: 320px;
+    --tap-target: 44px;         /* minimum touch target */
+
+    /* ---- motion ---- */
+    --duration-fast: 120ms;
+    --duration-medium: 220ms;
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+@media (max-width: 639px) {
+    :root { --gutter: var(--space-md); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root { --duration-fast: 0ms; --duration-medium: 0ms; }
+}

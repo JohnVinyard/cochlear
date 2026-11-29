@@ -3,7 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Cochlea</title>
+    <title>Cochlear</title>
+    <!-- apply a saved light/dark pick before first paint (src/theme.ts) -->
+    <script>
+      try {
+        var theme = localStorage.getItem('theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/cochlear.svg" />
     <!--
       https://github.com/JohnVinyard/web-components, pinned to a tag.  Registers
       <audio-view> (and friends) as a side effect.  Typed in src/elements/web-components.d.ts.

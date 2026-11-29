@@ -155,7 +155,7 @@ export const buildOpenApiSpec = (serverUrl: string) =>
     tagged({
         openapi: '3.1.0',
         info: {
-            title: 'Cochlea',
+            title: 'Cochlear',
             version: '0.1.0',
             description: [
                 'Describe audio on the internet with annotations.',

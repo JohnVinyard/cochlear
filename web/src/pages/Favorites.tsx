@@ -1,7 +1,7 @@
 import type { SoundResource } from '@cochlea/shared';
 import { useEffect, useRef, useState } from 'react';
 import { playSound, stopPlaying, type Playing, type Span } from '../audio/playback';
-import { formatSeconds, SoundLink, useSounds } from '../components';
+import { formatSeconds, SoundLink, TimeAgo, useSounds } from '../components';
 import { StarButton, useFavorites } from '../favorites';
 import { recordPlay } from '../score/store';
 
@@ -96,7 +96,7 @@ export const FavoritesPage = () => {
                                     </td>
                                     <td><SoundLink href={a.links.sound!.href} id={a.sound_id} sound={sounds.get(a.links.sound!.href)} /></td>
                                     <td>{span ? `${formatSeconds(a.start_seconds)} – ${formatSeconds(a.end_seconds)}` : 'whole sound'}</td>
-                                    <td>{new Date(a.created_at).toLocaleString()}</td>
+                                    <td className="nowrap"><TimeAgo iso={a.created_at} /></td>
                                 </tr>
                             );
                         })}

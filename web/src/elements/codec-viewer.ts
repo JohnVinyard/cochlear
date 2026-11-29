@@ -31,6 +31,7 @@
  * Every node in the tree can be played on its own, in context. Selecting a
  * node that came from a `$ref` highlights everywhere its definition plays.
  */
+import { cssColor, THEME_CHANGE } from './cssColor';
 import {
     CodecFailure,
     CodecRuntime,
@@ -208,12 +209,16 @@ export class CodecViewer extends HTMLElement {
         canvas.addEventListener('pointercancel', () => (this.drag = null));
     }
 
+    private onThemeChange = () => this.drawTimeline();
+
     connectedCallback() {
+        window.addEventListener(THEME_CHANGE, this.onThemeChange);
         this.resizeObserver.observe(this);
         if (this.getAttribute('src') && this._document === null) this.load();
     }
 
     disconnectedCallback() {
+        window.removeEventListener(THEME_CHANGE, this.onThemeChange);
         this.resizeObserver.disconnect();
         this.stop();
     }
@@ -681,7 +686,7 @@ export class CodecViewer extends HTMLElement {
         if (sel) {
             const x0 = (sel.start_seconds / duration) * width;
             const x1 = (sel.end_seconds / duration) * width;
-            g.fillStyle = getComputedStyle(this).getPropertyValue('--accent').trim() || '#3b6fe0';
+            g.fillStyle = cssColor(this, '--accent', '#3b6fe0');
             g.globalAlpha = 0.18;
             g.fillRect(x0, 0, x1 - x0, height);
             g.globalAlpha = 0.9;
@@ -691,7 +696,7 @@ export class CodecViewer extends HTMLElement {
         }
         if (this.playback) {
             const x = (this.playback.position() / duration) * width;
-            g.fillStyle = getComputedStyle(this).getPropertyValue('--danger').trim() || '#d13b3b';
+            g.fillStyle = cssColor(this, '--danger', '#d13b3b');
             g.fillRect(x, 0, 1.5, height);
         }
         ruler.innerHTML = [0, 0.25, 0.5, 0.75, 1].map((f) => `<span>${seconds(f * duration)}</span>`).join('');

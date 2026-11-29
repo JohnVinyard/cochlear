@@ -23,6 +23,7 @@
  * A vanilla custom element, in the style of <annotation-timeline>, so it can
  * be upstreamed to web-components with it.
  */
+import { cssColor } from './cssColor';
 import { type NdArray, parseNpz } from './npz';
 
 /** Approximately viridis: dark purple -> blue -> green -> yellow */
@@ -285,7 +286,7 @@ export class TimeseriesView extends HTMLElement {
     private drawLine(g: CanvasRenderingContext2D, columns: Float32Array[], width: number, height: number) {
         const scale = this.scale(columns);
         const row = columns[0]!;
-        g.strokeStyle = getComputedStyle(this).getPropertyValue('--timeseries-view-line').trim() || '#5b8def';
+        g.strokeStyle = cssColor(this, '--timeseries-view-line', '#5b8def');
         g.lineWidth = window.devicePixelRatio || 1;
         g.beginPath();
         let drawing = false;
