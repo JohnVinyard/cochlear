@@ -294,10 +294,13 @@ impl Decoder {
             return Err(Error::new("", format!("resources not loaded: {}", list.join(", "))));
         }
         let layout = RefCell::new(Vec::new());
+        let buffers = RefCell::new(HashMap::new());
         let cx = BuildContext {
             sample_rate: self.sample_rate,
             resources: &self.resources,
             layout: &layout,
+            buffers: &buffers,
+            type_name: "",
             solo,
             offset_seconds: 0.0,
             time_scale: 1.0,

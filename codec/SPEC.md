@@ -392,8 +392,9 @@ The impulse response of a gammatone filter,
    built, and the browser builds the document inside the AudioWorklet,
    which briefly blocks the audio thread. Long sources or long impulse
    responses would need incremental rendering, and building in a Worker.
-   References make a related optimisation possible: a definition's output
-   could be rendered once and shared by every use.
+   (The reference decoder renders each distinct leaf sound once per build
+   and shares it between uses, applying gain at playback, so repeated
+   atoms cost no memory.)
 7. **Loudness.** Impulse responses are normalised to unit energy. Web
    Audio's `ConvolverNode` uses a different calibration, so the reference
    implementation in `web-components/components/synth.ts` will sound louder

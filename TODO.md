@@ -87,7 +87,6 @@ The open questions in `codec/SPEC.md` come first, especially parameter overrides
 - [ ] Higher-quality resampling (linear today)
 - [ ] `wasm-opt` the WebAssembly build (610 KB today)
 - [ ] An encoder: matching pursuit into timed sampler events
-- [ ] Render each definition once and share its output between uses (references make documents small, but each use is still built separately)
 - [ ] Pick the namespace for first-party extensions: `org.cochlea.*` is a placeholder for a domain we control
 - [ ] Bridge to the API: e.g. a `musicnet-note@1` → codec document transform (`codec/examples/generate.py` does this from local files)
 
@@ -136,6 +135,8 @@ The open questions in `codec/SPEC.md` come first, especially parameter overrides
 - [ ] Lint config (eslint)
 
 ## Done
+
+- [x] Leaf buffers are shared, not copied: an unprocessed sampler plays straight from the provided audio, and samplers (and gammatones) that differ only in gain share one rendered buffer, with gain applied at playback (`BuildContext::shared`, `BufferVoice::shared`). Keyed by content, so it needs no references. 5,000 uses of one 0.5 s atom: 476 MB → 74 MB peak, 1.4 s → 0.16 s, identical output
 
 - [x] Sounds that are codec documents (`docs/sound-formats.md`): the sound page shows them in `<codec-viewer>` (annotations play through it), and renders them in the browser for the waveform and spectrogram; the "Register a sound" form recognises `.sprs` URLs. featurebot renders them with `cochlea_client.codec` (the web app's wasm decoder, via wasmtime; spans only, from mirrors or with range requests) and annotates them like any other sound
 

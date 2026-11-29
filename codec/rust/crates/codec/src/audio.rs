@@ -9,6 +9,12 @@ pub struct Audio {
     pub samples: Vec<f32>,
 }
 
+impl AsRef<[f32]> for Audio {
+    fn as_ref(&self) -> &[f32] {
+        &self.samples
+    }
+}
+
 impl Audio {
     pub fn new(sample_rate: f64, samples: Vec<f32>) -> Self {
         Audio { sample_rate, samples }

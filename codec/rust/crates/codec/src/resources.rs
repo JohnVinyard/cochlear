@@ -120,18 +120,25 @@ impl Resource {
         }
     }
 
-    /// Frames `[start, end)`, which the caller has clamped to [`frames`](Self::frames)
+    /// Frames `[start, end)`, which the caller has clamped to [`frames`](Self::frames).
+    /// A copy: prefer [`slice`](Self::slice), which shares the provided audio.
     pub fn read(&self, start: usize, end: usize) -> Option<Vec<f32>> {
-        if start >= end {
-            return Some(Vec::new());
-        }
-        let piece = self.piece_for(start, end)?;
-        let samples = &piece.audio.samples;
-        let from = start - piece.start;
-        let to = (end - piece.start).min(samples.len());
-        let mut out = samples[from.min(to)..to].to_vec();
+        let (audio, from) = self.slice(start, end)?;
+        let samples = &audio.samples;
+        let mut out = samples[from.min(samples.len())..(from + end - start).min(samples.len())].to_vec();
         out.resize(end - start, 0.0);
         Some(out)
+    }
+
+    /// Frames `[start, end)`, without copying them: the provided audio that
+    /// holds them, and where in it they start. The last frame or two may be
+    /// past its end (see `SLOP_FRAMES`), and are silence.
+    pub fn slice(&self, start: usize, end: usize) -> Option<(Arc<Audio>, usize)> {
+        if start >= end {
+            return Some((Arc::new(Audio::new(0.0, Vec::new())), 0));
+        }
+        let piece = self.piece_for(start, end)?;
+        Some((piece.audio.clone(), start - piece.start))
     }
 
     /// All of it, if all of it has been provided

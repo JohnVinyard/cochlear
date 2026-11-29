@@ -439,3 +439,78 @@ fn merges_spans() {
     assert_eq!(merge_spans(vec![s(5.0, Some(6.0)), s(0.0, Some(1.0)), s(1.0, Some(2.0))]), vec![s(0.0, Some(2.0)), s(5.0, Some(6.0))]);
     assert_eq!(merge_spans(vec![s(3.0, None), s(4.0, Some(9.0)), s(0.0, Some(1.0))]), vec![s(0.0, Some(1.0)), s(3.0, None)]);
 }
+
+/// Counts how often its sound is rendered: `{"type": "org.example.counted", "id": "a", "gain": 2}`
+struct Counted(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+
+struct CountedNode {
+    id: String,
+    gain: f32,
+    renders: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl Module for Counted {
+    fn type_name(&self) -> &'static str {
+        "org.example.counted"
+    }
+    fn version(&self) -> &'static str {
+        "0.1"
+    }
+    fn parse(&self, node: &NodeRef, _: &ParseContext) -> Result<Box<dyn Node>> {
+        let o = node.object()?;
+        Ok(Box::new(CountedNode {
+            id: o["id"].as_str().unwrap().into(),
+            gain: o["gain"].as_f64().unwrap() as f32,
+            renders: self.0.clone(),
+        }))
+    }
+}
+
+impl Node for CountedNode {
+    fn build(&self, cx: &BuildContext) -> Result<Box<dyn Voice>> {
+        let samples = cx.shared(self.id.clone(), || {
+            self.renders.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(vec![1.0, 0.5])
+        })?;
+        Ok(Box::new(BufferVoice::shared(samples, 0, 2, self.gain)))
+    }
+}
+
+#[test]
+fn modules_share_buffers_between_uses() {
+    let renders = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let mut d = Decoder::new(RATE);
+    d.register(Counted(renders.clone())).unwrap();
+    let atom = |id: &str, gain: f64| json!({ "type": "org.example.counted", "id": id, "gain": gain });
+    let document = d
+        .parse_value(&doc(json!({ "type": "sequencer", "events": [
+            at(0.0, atom("a", 1.0)), at(0.1, atom("a", -2.0)), at(0.2, atom("b", 1.0)), at(0.3, atom("a", 0.5)) ] })))
+        .unwrap();
+    let samples = d.render(&document).unwrap().render_all().samples;
+    assert_eq!(renders.load(std::sync::atomic::Ordering::SeqCst), 2, "a and b, once each");
+    assert_eq!(&samples[..2], &[1.0, 0.5]);
+    assert_eq!(&samples[10..12], &[-2.0, -1.0]);
+    assert_eq!(&samples[30..32], &[0.5, 0.25]);
+    // a new build renders afresh
+    d.render(&document).unwrap();
+    assert_eq!(renders.load(std::sync::atomic::Ordering::SeqCst), 4);
+}
+
+#[test]
+fn processed_samplers_at_different_gains_sound_like_one_scaled() {
+    let mut d = Decoder::new(RATE);
+    d.provide("a", Audio::new(RATE, (0..20).map(|i| ((i * 7) % 5) as f32 - 2.0).collect()));
+    d.provide("room", Audio::new(RATE, vec![1.0, 0.5, 0.25]));
+    let atom = |gain: f64| {
+        json!({ "type": "sampler", "url": "a", "start_seconds": 0.02, "duration_seconds": 0.1, "gain": gain,
+                "envelope": { "points": [{ "time_seconds": 0, "gain": 1 }, { "time_seconds": 0.1, "gain": 0 }] },
+                "filter": { "center_frequency": 20, "bandwidth": 10 },
+                "convolve": { "url": "room", "mix": 0.5 } })
+    };
+    let render = |root: Value| d.render(&d.parse_value(&doc(root)).unwrap()).unwrap().render_all().samples;
+    let one = render(atom(1.0));
+    let many = render(json!({ "type": "sequencer", "events": [at(0.0, atom(0.5)), at(1.0, atom(-3.0))] }));
+    for (i, s) in one.iter().enumerate() {
+        assert!((many[i] - 0.5 * s).abs() < 1e-6 && (many[100 + i] + 3.0 * s).abs() < 1e-6, "frame {i}");
+    }
+}

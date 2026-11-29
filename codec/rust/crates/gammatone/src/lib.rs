@@ -135,7 +135,8 @@ impl GammatoneNode {
 impl Node for GammatoneNode {
     // 3. render. Precomputing the whole (short) sound and returning a
     //    `BufferVoice` is the simplest way; long or endless sounds would
-    //    implement `Voice` and render block by block.
+    //    implement `Voice` and render block by block. `cx.shared` renders
+    //    each distinct sound once, however many nodes play it.
     fn build(&self, cx: &BuildContext) -> Result<Box<dyn Voice>> {
         let rate = cx.sample_rate();
         if self.frequency >= rate / 2.0 {
@@ -146,18 +147,23 @@ impl Node for GammatoneNode {
         }
         let duration = self.duration_seconds.unwrap_or_else(|| self.default_duration());
         let frames = (duration * rate).round() as usize;
-        let mut samples: Vec<f64> = (0..frames)
-            .map(|i| {
-                let t = i as f64 / rate;
-                self.envelope(t) * (2.0 * PI * self.frequency * t + self.phase).cos()
-            })
-            .collect();
-        let peak = samples.iter().fold(0.0f64, |m, s| m.max(s.abs()));
-        if peak > 0.0 {
-            let scale = self.gain / peak;
-            samples.iter_mut().for_each(|s| *s *= scale);
-        }
-        Ok(Box::new(BufferVoice::new(samples.into_iter().map(|s| s as f32).collect())))
+        // rendered at unit gain, and shared by every gammatone with these
+        // parameters, whatever its gain (`BuildContext::shared`)
+        let key = format!("{:?} {:?} {} {:?} {frames}", self.frequency, self.bandwidth, self.order, self.phase);
+        let samples = cx.shared(key, || {
+            let mut samples: Vec<f64> = (0..frames)
+                .map(|i| {
+                    let t = i as f64 / rate;
+                    self.envelope(t) * (2.0 * PI * self.frequency * t + self.phase).cos()
+                })
+                .collect();
+            let peak = samples.iter().fold(0.0f64, |m, s| m.max(s.abs()));
+            if peak > 0.0 {
+                samples.iter_mut().for_each(|s| *s /= peak);
+            }
+            Ok(samples.into_iter().map(|s| s as f32).collect())
+        })?;
+        Ok(Box::new(BufferVoice::shared(samples, 0, frames, self.gain as f32)))
     }
 }
 

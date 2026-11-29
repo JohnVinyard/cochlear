@@ -74,25 +74,44 @@ pub trait Voice: Send {
 
 /// A voice that plays a precomputed buffer. Most leaf modules can render
 /// their whole output up front and return one of these.
+///
+/// The buffer is shared, not owned: many voices can play (parts of) one
+/// buffer, each at its own gain, e.g. every use of one atom in a
+/// matching-pursuit decomposition. See [`BuildContext::shared`].
 pub struct BufferVoice {
-    samples: Arc<Vec<f32>>,
+    samples: Arc<dyn AsRef<[f32]> + Send + Sync>,
+    /// Where in `samples` this voice starts
+    start: usize,
+    /// How long it plays; frames past the end of `samples` are silent
+    frames: usize,
+    gain: f32,
     position: usize,
 }
 
 impl BufferVoice {
     pub fn new(samples: Vec<f32>) -> Self {
-        BufferVoice { samples: Arc::new(samples), position: 0 }
+        let frames = samples.len();
+        BufferVoice::shared(Arc::new(samples), 0, frames, 1.0)
+    }
+
+    /// Plays frames `[start, start + frames)` of a shared buffer, times `gain`
+    pub fn shared(samples: Arc<impl AsRef<[f32]> + Send + Sync + 'static>, start: usize, frames: usize, gain: f32) -> Self {
+        BufferVoice { samples, start, frames, gain, position: 0 }
     }
 }
 
 impl Voice for BufferVoice {
     fn frames(&self) -> u64 {
-        self.samples.len() as u64
+        self.frames as u64
     }
     fn render(&mut self, out: &mut [f32]) {
-        let end = (self.position + out.len()).min(self.samples.len());
-        for (o, s) in out.iter_mut().zip(&self.samples[self.position.min(end)..end]) {
-            *o += s;
+        let samples = (*self.samples).as_ref();
+        let end = (self.position + out.len()).min(self.frames);
+        let from = (self.start + self.position.min(end)).min(samples.len());
+        let to = (self.start + end).min(samples.len());
+        let gain = self.gain;
+        for (o, s) in out.iter_mut().zip(&samples[from..to]) {
+            *o += s * gain;
         }
         self.position += out.len();
     }
@@ -250,6 +269,10 @@ pub struct BuildContext<'a> {
     pub(crate) sample_rate: f64,
     pub(crate) resources: &'a HashMap<String, Resource>,
     pub(crate) layout: &'a RefCell<Vec<NodeLayout>>,
+    /// Buffers rendered so far, by node type and key: see [`BuildContext::shared`]
+    pub(crate) buffers: &'a RefCell<HashMap<(String, String), Arc<Vec<f32>>>>,
+    /// The type of the node being built
+    pub(crate) type_name: &'a str,
     /// When set, only this node (and its ancestors, for timing) makes sound
     pub(crate) solo: Option<&'a str>,
     /// Absolute start time of the node being built, in seconds
@@ -285,6 +308,22 @@ impl BuildContext<'_> {
         self.resources.get(uri).ok_or_else(|| format!("{} hasn't been loaded", display_uri(uri)))
     }
 
+    /// Renders a buffer once per build, and shares it with every node of the
+    /// same type that asks for the same `key`. The key must capture
+    /// everything the buffer depends on (the sample rate is the same
+    /// throughout a build). Leave out anything applied at playback, such as
+    /// a gain given to [`BufferVoice::shared`], so that uses differing only
+    /// in that share one buffer. Errors aren't cached.
+    pub fn shared(&self, key: String, render: impl FnOnce() -> Result<Vec<f32>>) -> Result<Arc<Vec<f32>>> {
+        let key = (self.type_name.to_string(), key);
+        if let Some(buffer) = self.buffers.borrow().get(&key) {
+            return Ok(buffer.clone());
+        }
+        let buffer = Arc::new(render()?);
+        self.buffers.borrow_mut().insert(key, buffer.clone());
+        Ok(buffer)
+    }
+
     /// Absolute output frame for a time in seconds
     pub fn frame(&self, seconds: f64) -> u64 {
         (seconds * self.sample_rate).round().max(0.0) as u64
@@ -304,7 +343,7 @@ impl BuildContext<'_> {
                 return Ok((relative_frame, Box::new(BufferVoice::new(Vec::new()))));
             }
         }
-        let cx = BuildContext { offset_seconds: start, time_scale, ..*self };
+        let cx = BuildContext { offset_seconds: start, time_scale, type_name: &child.type_name, ..*self };
         let voice = child.node.build(&cx)?;
         self.layout.borrow_mut().push(NodeLayout {
             path: child.path.clone(),

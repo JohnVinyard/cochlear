@@ -12,6 +12,11 @@
 //!
 //! Processing order: slice, envelope, filter, gain, convolve. Envelope times
 //! are relative to the start of the slice.
+//!
+//! Every step is linear, so gain is applied at playback. Samplers that play
+//! the same slice with the same processing share one buffer, whatever their
+//! gains (e.g. a matching-pursuit decomposition, which uses each atom many
+//! times), and an unprocessed slice plays straight from the provided audio.
 
 use serde::Deserialize;
 
@@ -22,7 +27,7 @@ use crate::resources::Span;
 
 pub struct Sampler;
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 struct Params {
     url: String,
@@ -36,7 +41,7 @@ struct Params {
     convolve: Option<Convolve>,
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 struct Envelope {
     #[serde(rename = "type", default = "linear")]
@@ -44,14 +49,14 @@ struct Envelope {
     points: Vec<Point>,
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 struct Point {
     time_seconds: f64,
     gain: f64,
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 struct Filter {
     #[serde(rename = "type", default = "bandpass")]
@@ -60,7 +65,7 @@ struct Filter {
     bandwidth: f64,
 }
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 struct Convolve {
     url: String,
@@ -171,7 +176,7 @@ impl Node for SamplerNode {
             Some(d) => (start + (d * rate).round() as usize).min(frames),
             None => frames,
         };
-        let mut samples = source.read(start, end).ok_or_else(|| {
+        let (audio, from) = source.slice(start, end).ok_or_else(|| {
             err(format!(
                 "{} from {:.3}s to {:.3}s hasn't been loaded",
                 display_uri(&p.url),
@@ -179,35 +184,51 @@ impl Node for SamplerNode {
                 end as f64 / rate
             ))
         })?;
+        let gain = p.gain as f32;
+        if p.envelope.is_none() && p.filter.is_none() && p.convolve.is_none() {
+            return Ok(Box::new(BufferVoice::shared(audio, from, end - start, gain)));
+        }
 
-        if let Some(env) = &p.envelope {
-            let points: Vec<_> = env.points.iter().map(|pt| (pt.time_seconds, pt.gain)).collect();
-            dsp::apply_envelope(&mut samples, rate, &points, self.interpolation);
-        }
-        if let Some(f) = &p.filter {
-            if f.center_frequency >= rate / 2.0 {
-                return Err(err(format!(
-                    "filter.center_frequency must be below the Nyquist frequency ({} Hz)",
-                    rate / 2.0
-                )));
+        // the provided audio is identified by its address: it can't move or
+        // be freed while the decoder is borrowed for this build
+        let key = format!(
+            "{:p} {from} {} {:?} {:?} {:?}",
+            std::sync::Arc::as_ptr(&audio),
+            end - start,
+            p.envelope,
+            p.filter,
+            p.convolve
+        );
+        let samples = cx.shared(key, || {
+            let mut samples = audio.samples[from.min(audio.samples.len())..(from + end - start).min(audio.samples.len())].to_vec();
+            samples.resize(end - start, 0.0);
+            if let Some(env) = &p.envelope {
+                let points: Vec<_> = env.points.iter().map(|pt| (pt.time_seconds, pt.gain)).collect();
+                dsp::apply_envelope(&mut samples, rate, &points, self.interpolation);
             }
-            dsp::bandpass(&mut samples, rate, f.center_frequency, f.bandwidth);
-        }
-        if p.gain != 1.0 {
-            let gain = p.gain as f32;
-            samples.iter_mut().for_each(|s| *s *= gain);
-        }
-        if let Some(c) = &p.convolve {
-            let ir = cx.audio(&c.url).map_err(err)?;
-            let wet = dsp::convolve(&samples, &dsp::normalize_energy(&ir.samples));
-            let mix = c.mix as f32;
-            let dry = samples;
-            samples = wet
-                .iter()
-                .enumerate()
-                .map(|(i, w)| (1.0 - mix) * dry.get(i).copied().unwrap_or(0.0) + mix * w)
-                .collect();
-        }
-        Ok(Box::new(BufferVoice::new(samples)))
+            if let Some(f) = &p.filter {
+                if f.center_frequency >= rate / 2.0 {
+                    return Err(err(format!(
+                        "filter.center_frequency must be below the Nyquist frequency ({} Hz)",
+                        rate / 2.0
+                    )));
+                }
+                dsp::bandpass(&mut samples, rate, f.center_frequency, f.bandwidth);
+            }
+            if let Some(c) = &p.convolve {
+                let ir = cx.audio(&c.url).map_err(err)?;
+                let wet = dsp::convolve(&samples, &dsp::normalize_energy(&ir.samples));
+                let mix = c.mix as f32;
+                let dry = samples;
+                samples = wet
+                    .iter()
+                    .enumerate()
+                    .map(|(i, w)| (1.0 - mix) * dry.get(i).copied().unwrap_or(0.0) + mix * w)
+                    .collect();
+            }
+            Ok(samples)
+        })?;
+        let frames = samples.len();
+        Ok(Box::new(BufferVoice::shared(samples, 0, frames, gain)))
     }
 }
