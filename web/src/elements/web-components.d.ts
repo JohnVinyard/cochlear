@@ -23,6 +23,7 @@ declare module 'react' {
             'score-strip': CustomElementProps<import('./score-strip').ScoreStrip>;
             'scatter-3d': CustomElementProps<import('./scatter-3d').Scatter3d>;
             'codec-viewer': CustomElementProps<import('./codec-viewer').CodecViewer>;
+            'sprs-view': CustomElementProps<import('./sprs-view').SprsView>;
         }
     }
 }

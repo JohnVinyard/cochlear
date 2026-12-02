@@ -14,6 +14,16 @@ import { type RawResult, WasmDecoder } from './wasm';
 
 export const DEFAULT_WASM_URL = '/codec/cochlea_codec.wasm';
 
+let defaultWasmUrl = DEFAULT_WASM_URL;
+
+/**
+ * Where `CodecRuntime.shared()` loads the decoder from when it isn't told:
+ * the standalone <sprs-view> bundle points it beside its own script.
+ */
+export const setDefaultWasmUrl = (url: string) => {
+    defaultWasmUrl = url;
+};
+
 export interface CodecError {
     path: string;
     message: string;
@@ -77,7 +87,7 @@ export class CodecRuntime {
     private static instances = new Map<string, CodecRuntime>();
 
     /** One runtime (and AudioContext) per wasm URL */
-    static shared(wasmUrl = DEFAULT_WASM_URL): CodecRuntime {
+    static shared(wasmUrl = defaultWasmUrl): CodecRuntime {
         let r = CodecRuntime.instances.get(wasmUrl);
         if (!r) CodecRuntime.instances.set(wasmUrl, (r = new CodecRuntime(wasmUrl)));
         return r;

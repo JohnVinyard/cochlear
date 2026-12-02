@@ -1,0 +1,37 @@
+<!doctype html>
+<!--
+  <sprs-view> on its own: no framework, only the bundle. Serve the codec
+  directory and open this page, e.g.
+      python3 -m http.server -d codec 8000   ->   http://localhost:8000/web-component/
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>sprs-view</title>
+    <script src="sprs-view.js"></script>
+    <style>
+      :root { color-scheme: light dark; font: 14px system-ui, sans-serif; }
+      body { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+      .controls { display: flex; gap: 12px; margin-bottom: 12px; align-items: center; }
+    </style>
+  </head>
+  <body>
+    <h1>&lt;sprs-view&gt;</h1>
+    <div class="controls">
+      <label>Document
+        <select id="doc">
+          <option value="../examples/drums.json">drums</option>
+          <option value="../examples/gammatones.json">gammatones</option>
+          <option value="../examples/musicnet-1727-gammatones.json">musicnet 1727 (as gammatones)</option>
+        </select>
+      </label>
+    </div>
+    <sprs-view id="view" src="../examples/drums.json" mode="treemap" max-depth="2"></sprs-view>
+    <script>
+      const view = document.getElementById('view');
+      document.getElementById('doc').addEventListener('change', (e) => view.setAttribute('src', e.target.value));
+      view.addEventListener('sprs-focus-changed', (e) => console.log('focus', e.detail.path));
+    </script>
+  </body>
+</html>

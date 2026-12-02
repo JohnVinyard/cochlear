@@ -12,6 +12,7 @@ API. The format is specified in [`SPEC.md`](SPEC.md).
 | [`examples/`](examples) | Example documents, made by `examples/generate.py` |
 | [`rust/`](rust) | The decoder (Rust): core, the `org.cochlea.gammatone` extension, a WebAssembly build and a CLI |
 | `../web/src/codec/`, `../web/src/elements/codec-viewer.ts` | The browser host and the `<codec-viewer>` element |
+| `../web/src/elements/sprs-view.ts`, [`web-component/`](web-component) | `<sprs-view>`, an experimental treemap / graph viewer, and its standalone build for other pages |
 
 Documents are `.sprs` files, of media type `audio/vnd.cochlea.sprs+json`
 (see [SPEC.md, Files and media type](SPEC.md#files-and-media-type)).

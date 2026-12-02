@@ -10,6 +10,8 @@ import { SimilarSegments, VectorLanes } from '../vectors/VectorSearch';
 import { codecDocumentUrl, codecFormatUrls, probeCodecDocument, useRenderedAudio } from '../codec/sounds';
 import type { CodecViewer } from '../elements/codec-viewer';
 import '../elements/codec-viewer';
+import type { SprsView, SprsViewMode } from '../elements/sprs-view';
+import '../elements/sprs-view';
 import { StarButton } from '../favorites';
 import { announceSource, registerSound } from '../score/store';
 import type { AudioViewElement } from '../elements/web-components';
@@ -130,6 +132,9 @@ export const SoundPage = () => {
     const annotations = useFeed<AnnotationResource>(`/sounds/${soundId}/annotations?page_size=500`);
     const audioView = useRef<AudioViewElement | null>(null);
     const codecViewer = useRef<CodecViewer | null>(null);
+    const structureView = useRef<SprsView | null>(null);
+    /** Which viewer shows a codec document: the classic one, or the experimental <sprs-view> */
+    const [codecViewerKind, setCodecViewerKind] = useState<'classic' | SprsViewMode>('classic');
     const [chosenView, setView] = useState<View | null>(null);
     const [query, setQuery] = useState<AnnotationResource | null>(null);
     const [chosenCodecUrl, setCodecUrl] = useState<string | null>(null);
@@ -143,6 +148,15 @@ export const SoundPage = () => {
     const rendered = useRenderedAudio(codecUrl, view !== 'codec');
     const audioSrc = codecUrl ? rendered.url : (sound.data?.audio_url ?? null);
 
+    // <sprs-view>'s own toolbar can switch its mode: keep the picker in step
+    useEffect(() => {
+        const el = structureView.current;
+        if (!el) return;
+        const onMode = (e: Event) => setCodecViewerKind((e as CustomEvent<{ mode: SprsViewMode }>).detail.mode);
+        el.addEventListener('sprs-mode-changed', onMode);
+        return () => el.removeEventListener('sprs-mode-changed', onMode);
+    }, [codecViewerKind, chosenView, sound.data]);
+
     // so the score can name what's played here
     useEffect(() => {
         if (sound.data) registerSound(sound.data);
@@ -152,13 +166,14 @@ export const SoundPage = () => {
     const playRange = useCallback(
         (start: number, duration: number, source: 'annotation' | 'feature', timeStamp?: number) => {
             if (view === 'codec') {
-                void codecViewer.current?.play(undefined, start, start + duration);
+                const viewer = codecViewerKind === 'classic' ? codecViewer.current : structureView.current;
+                void viewer?.play(undefined, start, start + duration);
             } else if (audioView.current && audioSrc) {
                 announceSource(source);
                 playSpan(audioView.current, audioSrc, start, duration, timeStamp);
             }
         },
-        [view, audioSrc]
+        [view, audioSrc, codecViewerKind]
     );
 
     const play = useCallback(
@@ -226,8 +241,20 @@ export const SoundPage = () => {
                     title={codecUrl ? 'Renders the document to audio, in the browser' : undefined}>Waveform</button>
                 <button className={view === 'spectrogram' ? '' : 'secondary'} onClick={() => setView('spectrogram')}
                     title={codecUrl ? 'Renders the document to audio, in the browser' : undefined}>Spectrogram</button>
+                {view === 'codec' && viewerUrl && (
+                    <label className="inline" title="Treemap and graph are an experimental viewer, <sprs-view>">
+                        Viewer
+                        <select value={codecViewerKind} onChange={(e) => setCodecViewerKind(e.target.value as 'classic' | SprsViewMode)}>
+                            <option value="classic">classic</option>
+                            <option value="treemap">treemap (experimental)</option>
+                            <option value="graph">graph (experimental)</option>
+                        </select>
+                    </label>
+                )}
             </div>
-            {view === 'codec' && viewerUrl ? (
+            {view === 'codec' && viewerUrl && codecViewerKind !== 'classic' ? (
+                <sprs-view ref={structureView} src={viewerUrl} mode={codecViewerKind} max-depth="2" height="480" />
+            ) : view === 'codec' && viewerUrl ? (
                 <codec-viewer ref={codecViewer} src={viewerUrl} max-depth="1" timeline-height="320" />
             ) : audioSrc ? (
                 <AudioView id={`audio-view-${s.id}`} ref={audioView} src={audioSrc} view={view === 'codec' ? 'time-series' : view} />

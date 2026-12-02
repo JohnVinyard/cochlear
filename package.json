@@ -17,6 +17,7 @@
     "dev:logs": "docker compose logs --follow --tail=100",
     "build-shared": "yarn workspace @cochlea/shared build",
     "build-codec": "sh codec/build-wasm.sh",
+    "build-sprs-view": "yarn workspace @cochlea/web build-sprs-view",
     "test-codec": "cargo test --manifest-path codec/rust/Cargo.toml && node codec/schema/check-examples.cjs",
     "test-python": ".venv/bin/python -m pytest -q clients/python/tests integrations bots",
     "cli": "tsx api/src/cli.ts",
