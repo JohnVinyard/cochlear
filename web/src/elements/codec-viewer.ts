@@ -79,8 +79,8 @@ const MAX_LEGEND_GROUPS = 12;
 const MIN_VISIBLE_SECONDS = 0.01;
 const MAX_ZOOM = 16384;
 const DEFAULT_TIMELINE_HEIGHT = 160;
-const TYPE_COLORS: Record<string, string> = { sequencer: '#8b8fa3', sampler: '#3b6fe0', 'org.cochlea.gammatone': '#d9822b' };
-const EXTRA_COLORS = ['#2f9e72', '#b04ad0', '#c9453a', '#3aa6b9', '#9a7b20'];
+const TYPE_COLORS: Record<string, string> = { sequencer: '#8f8778', sampler: '#2a7fae', 'org.cochlea.gammatone': '#e4482a' };
+const EXTRA_COLORS = ['#2f8f5e', '#c9930f', '#a04470', '#db7896', '#6562cf'];
 
 const escape = (s: string) =>
     s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -150,13 +150,14 @@ const STYLE = `
 :host { display: block; font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
-button { font: inherit; cursor: pointer; border: 1px solid var(--border, #d0d4db); border-radius: 6px;
-         background: var(--panel, #f6f7f9); color: inherit; padding: 2px 10px; }
+button { font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid var(--fg, #d0d4db); border-radius: var(--radius, 6px);
+         background: var(--panel, #f6f7f9); color: inherit; padding: 4px 12px; }
+button:focus-visible { outline: var(--focus-ring, 2px solid currentColor); outline-offset: 2px; }
 button:hover { border-color: var(--accent, #3b6fe0); }
-.status { color: var(--muted, #6b7280); }
+.status { color: var(--muted, #6b7280); font-size: 13px; }
 .error { color: var(--danger, #d13b3b); white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12px;
-         border: 1px solid currentColor; border-radius: 6px; padding: 8px; margin: 8px 0; }
-.timeline { position: relative; border: 1px solid var(--border, #d0d4db); border-radius: 6px; overflow: hidden;
+         border: 1px solid currentColor; border-radius: var(--radius, 6px); padding: 8px; margin: 8px 0; }
+.timeline { position: relative; border: 1px solid var(--border, #d0d4db); border-radius: var(--radius, 6px); overflow: hidden;
             background: var(--panel, #f6f7f9); margin-bottom: 10px; }
 .scroller { overflow-x: auto; overflow-y: hidden; }
 canvas { display: block; position: sticky; left: 0; cursor: crosshair; touch-action: pan-x pan-y; }
@@ -166,7 +167,7 @@ canvas { display: block; position: sticky; left: 0; cursor: crosshair; touch-act
 .zoom .level { font-size: 12px; color: var(--muted, #6b7280); font-variant-numeric: tabular-nums; min-width: 2.5em; }
 .ruler { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted, #6b7280); padding: 0 4px; }
 .tree { font-size: 13px; }
-.row { display: flex; gap: 6px; align-items: baseline; padding: 1px 4px; border-radius: 4px; cursor: default;
+.row { display: flex; gap: 6px; align-items: baseline; padding: 1px 4px; border-radius: var(--radius, 4px); cursor: default;
        white-space: nowrap; }
 .row:hover { background: var(--panel, #f6f7f9); }
 .row.selected { outline: 1px solid var(--accent, #3b6fe0); }
@@ -174,7 +175,7 @@ canvas { display: block; position: sticky; left: 0; cursor: crosshair; touch-act
 .type { font-weight: 600; }
 .label { font-style: italic; }
 .ref { font-size: 0.85em; color: var(--muted, #6b7280); border: 1px solid var(--border, #d0d4db);
-       border-radius: 4px; padding: 0 4px; white-space: nowrap; }
+       border-radius: var(--radius, 4px); padding: 0 4px; white-space: nowrap; }
 .params { color: var(--muted, #6b7280); overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
 .time { color: var(--muted, #6b7280); font-variant-numeric: tabular-nums; font-size: 12px; }
 .play { padding: 0 6px; font-size: 11px; line-height: 16px; }
@@ -183,7 +184,7 @@ canvas { display: block; position: sticky; left: 0; cursor: crosshair; touch-act
 .legend { display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; font-size: 12px; margin-bottom: 6px; }
 .legend:empty { display: none; }
 .legend .type { font-weight: 600; }
-.legend .group { cursor: pointer; border-radius: 4px; padding: 0 3px; }
+.legend .group { cursor: pointer; border-radius: var(--radius, 4px); padding: 0 3px; }
 .legend .group:hover { background: var(--panel, #f6f7f9); }
 .legend .group.on { outline: 1px solid var(--accent, #3b6fe0); }
 .legend .more { color: var(--muted, #6b7280); }

@@ -130,7 +130,7 @@ export const CodecLab = () => {
                         max={20}
                         value={maxDepth}
                         onChange={(e) => setMaxDepth(Number(e.target.value))}
-                        style={{ width: 56 }}
+                        style={{ width: 80 }}
                     />
                 </label>
             </div>
@@ -141,7 +141,7 @@ export const CodecLab = () => {
                     onChange={(e) => setText(e.target.value)}
                     spellCheck={false}
                     rows={18}
-                    style={{ width: '100%', fontFamily: 'ui-monospace, monospace', fontSize: 12 }}
+                    style={{ width: '100%', fontFamily: 'var(--font-mono)', fontSize: 13 }}
                 />
                 <div className="row">
                     <button onClick={apply}>Apply</button>

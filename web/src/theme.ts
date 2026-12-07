@@ -38,6 +38,26 @@ systemDark.addEventListener('change', () => {
     if (picked() === null) window.dispatchEvent(new Event(THEME_CHANGE));
 });
 
+/**
+ * For a page in an iframe: keeps its data-theme in step with the app's. Always
+ * set, even when following the system; the app's toggle arrives as a storage event.
+ */
+export const followTheme = () => {
+    const apply = () => {
+        let saved: string | null = null;
+        try {
+            saved = localStorage.getItem(STORAGE_KEY);
+        } catch {
+            // storage blocked: follow the system
+        }
+        const theme = saved === 'light' || saved === 'dark' ? saved : systemDark.matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+    };
+    apply();
+    window.addEventListener('storage', apply);
+    systemDark.addEventListener('change', apply);
+};
+
 const subscribe = (onChange: () => void) => {
     window.addEventListener(THEME_CHANGE, onChange);
     return () => window.removeEventListener(THEME_CHANGE, onChange);

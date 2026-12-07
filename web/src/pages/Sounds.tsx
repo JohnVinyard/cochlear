@@ -37,7 +37,7 @@ export const SoundsPage = () => {
                             <td>{s.duration_seconds.toFixed(2)}s</td>
                             <td><LicenseBadge license={s.license_type} compact /></td>
                             <td className="truncate"><a href={s.audio_url}>{s.audio_url}</a></td>
-                            <td><ApiLink href={s.links.created_by!.href}>user {s.created_by}</ApiLink></td>
+                            <td className="nowrap"><ApiLink href={s.links.created_by!.href}>user {s.created_by}</ApiLink></td>
                         </tr>
                     ))}
                 </tbody>

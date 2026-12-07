@@ -41,7 +41,7 @@ export class JsonView extends HTMLElement {
                 }
                 /* color-scheme: dark gives scrollbars (and other native bits) dark styling */
                 .box { position: relative; color-scheme: dark; background: var(--bg); color: var(--json-view-text, #e6e4dd);
-                       border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); }
+                       border-radius: var(--radius, 6px); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); }
                 .code { position: relative; }
                 pre { margin: 0; padding: 8px 10px; overflow-x: auto; overflow-y: hidden; white-space: pre; tab-size: 2;
                       scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.25) transparent; }

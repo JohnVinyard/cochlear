@@ -1,0 +1,52 @@
+/*
+ * The site's look for Stoplight Elements (api-reference.html), by way of its
+ * own theme variables. Doubled :root outranks its [data-theme] rules whichever
+ * order the stylesheets load in.
+ */
+@import './tokens.css';
+
+html, body { margin: 0; height: 100%; background: var(--bg); }
+elements-api { display: block; height: 100%; }
+
+:root:root {
+    --font-prose: var(--font-sans);
+    --font-ui: var(--font-sans);
+    --color-text: var(--fg);
+}
+:root:root, :root:root .sl-inverted {
+    --color-text-heading: var(--fg);
+    --color-text: var(--fg);
+    --color-text-paragraph: var(--fg);
+    --color-text-muted: var(--muted);
+    --color-text-light: var(--muted);
+    --color-canvas: var(--bg);
+    --color-canvas-pure: var(--bg);
+    --color-canvas-tint: var(--panel);
+    --color-canvas-50: var(--panel);
+    --color-canvas-100: var(--panel);
+    --color-canvas-200: var(--border);
+    --color-canvas-300: var(--border);
+    --color-canvas-400: var(--border);
+    --color-canvas-500: var(--border);
+    --color-canvas-dialog: var(--bg);
+    --color-border-dark: var(--border);
+    --color-border: var(--border);
+    --color-border-light: var(--border);
+    --color-border-input: var(--fg);
+    --color-border-button: var(--fg);
+    --color-text-primary: var(--accent);
+    --color-primary: var(--pine);
+    --color-primary-light: var(--pine);
+    --color-primary-dark: var(--pine);
+    --color-primary-darker: var(--pine);
+    --color-primary-tint: color-mix(in srgb, var(--pine) 25%, transparent);
+    --color-text-danger: var(--danger);
+    --color-danger: var(--vermilion);
+    --color-warning: var(--vermilion);
+}
+/* panels it inverts (the base URL, code samples) stay dark, in ink and paper */
+:root:root .sl-inverted { color-scheme: dark; }
+
+h1, h2, h3 { font-stretch: var(--stretch-display); }
+h1.sl-text-5xl, h1.sl-text-4xl { font-weight: var(--weight-display); text-transform: uppercase; }
+.sl-rounded, .sl-rounded-lg, .sl-rounded-md, .sl-rounded-xl { border-radius: var(--radius); }

@@ -81,7 +81,7 @@ export class TimeseriesView extends HTMLElement {
         const root = this.attachShadow({ mode: 'open' });
         root.innerHTML = `
             <style>
-                :host { display: block; position: relative; font: 11px/1.3 system-ui, sans-serif; margin: 4px 0; }
+                :host { display: block; position: relative; font: 11px/1.3 var(--font-sans, system-ui, sans-serif); margin: 4px 0; }
                 .label { display: flex; gap: 8px; color: var(--timeseries-view-label, inherit); opacity: .8; margin-bottom: 2px; }
                 .hover { margin-left: auto; font-variant-numeric: tabular-nums; }
                 .plot { position: relative; }

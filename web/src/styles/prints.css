@@ -1,0 +1,25 @@
+/*
+ * Prints (src/Print.tsx): framed geometric art, the same in both themes.
+ * Series line, title, one saturated field, ruled footer.
+ */
+.print { margin: 0; padding: 18px; background: var(--paper); color: var(--ink); border: var(--border-width) solid var(--border); }
+.print .series { display: flex; justify-content: space-between; margin-bottom: var(--space-2xs); font-size: var(--text-2xs); }
+.print h2 { margin: 0 0 12px; font-size: 22px; font-weight: var(--weight-display); }
+.print h2 a { color: inherit; }
+.print .field { display: block; width: 100%; }
+.print p { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--ink); font-size: 15px; }
+
+/* ---- labs: a grid of cards ---- */
+.labs { list-style: none; margin: var(--space-lg) 0; padding: 0; display: grid; gap: var(--space-lg);
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.labs .field { height: 140px; }
+
+/* ---- sign in: a framed print beside the form ---- */
+.login { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3xl); align-items: center;
+         max-width: 1000px; min-height: 100vh; }
+.login .print { padding: 7%; border: 6px solid #d9c49a; box-shadow: var(--shadow-print); }
+.login .field { aspect-ratio: 1; }
+@media (max-width: 767px) {
+    .login { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); min-height: 0; max-width: var(--page-narrow); }
+    .login .print { order: 1; }
+}

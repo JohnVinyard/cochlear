@@ -46,16 +46,30 @@ export const eventStrategy = (type: string): EventStrategy | undefined => strate
 
 // -- colors -------------------------------------------------------------------
 
-/** Distinct in both themes; after these, hues continue around the golden angle */
-const CATEGORICAL = ['#3b6fe0', '#d9822b', '#2f9e72', '#c9453a', '#b04ad0', '#3aa6b9', '#9a7b20', '#d4589a', '#6b8e23', '#7a6ff0'];
+/**
+ * The style guide's chart order (petrol, vermilion, pine, saffron, plum, blush,
+ * indigo), each stepped in lightness so that neighbours stay distinct, colour-blind
+ * readers included, on both themes' panels. After these, hues continue around the
+ * golden angle.
+ */
+const CATEGORICAL = ['#2a7fae', '#e4482a', '#2f8f5e', '#c9930f', '#a04470', '#db7896', '#6562cf'];
 
 export const categoricalColor = (i: number): string =>
     CATEGORICAL[i] ?? `hsl(${Math.round((i * 137.508) % 360)} 60% 52%)`;
 
-/** 0..1, violet (low) to orange (high) */
+/** Indigo, plum, vermilion, saffron: steadily lighter */
+const RAMP: [number, number, number][] = [
+    [91, 89, 201],
+    [168, 70, 124],
+    [228, 72, 42],
+    [224, 154, 26],
+];
+
+/** 0..1, indigo (low) to saffron (high) */
 export const rampColor = (f: number): string => {
-    const t = Math.min(Math.max(f, 0), 1);
-    return `hsl(${Math.round(265 - t * 240)} 70% ${Math.round(48 + t * 6)}%)`;
+    const t = Math.min(Math.max(f, 0), 1) * (RAMP.length - 1);
+    const i = Math.min(Math.floor(t), RAMP.length - 2);
+    return `rgb(${RAMP[i]!.map((a, c) => Math.round(a + (RAMP[i + 1]![c]! - a) * (t - i))).join(' ')})`;
 };
 
 export const RAMP_CSS = `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map(rampColor).join(', ')})`;

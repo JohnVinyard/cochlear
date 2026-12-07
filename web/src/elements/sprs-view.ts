@@ -73,8 +73,8 @@ const DEFAULT_PPS = 24;
 const MAX_PPS = 40000;
 const ANIMATION_MS = 280;
 const MAX_LEGEND_GROUPS = 12;
-const NEUTRAL = '#8b8fa3';
-const FONT = '11px system-ui, -apple-system, sans-serif';
+const NEUTRAL = '#8f8778';
+const FONT = '11px Archivo, system-ui, -apple-system, sans-serif';
 
 const escape = (s: string) =>
     s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -130,8 +130,9 @@ const STYLE = `
 :host { display: block; font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
-button { font: inherit; cursor: pointer; border: 1px solid var(--border, #d0d4db); border-radius: 6px;
-         background: var(--panel, #f6f7f9); color: inherit; padding: 2px 10px; }
+button { font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid var(--fg, #d0d4db); border-radius: var(--radius, 6px);
+         background: var(--panel, #f6f7f9); color: inherit; padding: 4px 12px; }
+button:focus-visible { outline: var(--focus-ring, 2px solid currentColor); outline-offset: 2px; }
 button:hover:not(:disabled) { border-color: var(--accent, #3b6fe0); }
 button:disabled { opacity: 0.5; cursor: default; }
 .group { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
@@ -139,20 +140,20 @@ button:disabled { opacity: 0.5; cursor: default; }
 .group button { padding: 0 8px; line-height: 20px; }
 .segmented { display: inline-flex; }
 .segmented button { border-radius: 0; margin-left: -1px; }
-.segmented button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
-.segmented button:last-child { border-radius: 0 6px 6px 0; }
+.segmented button:first-child { border-radius: var(--radius, 6px) 0 0 var(--radius, 6px); margin-left: 0; }
+.segmented button:last-child { border-radius: 0 var(--radius, 6px) var(--radius, 6px) 0; }
 .segmented button.on { background: var(--accent, #3b6fe0); border-color: var(--accent, #3b6fe0); color: var(--on-accent, #fff); }
 .value { min-width: 2.2em; text-align: center; font-variant-numeric: tabular-nums; }
 .status { color: var(--muted, #6b7280); font-size: 12px; }
 .error { color: var(--danger, #d13b3b); white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12px;
-         border: 1px solid currentColor; border-radius: 6px; padding: 8px; margin: 8px 0; }
+         border: 1px solid currentColor; border-radius: var(--radius, 6px); padding: 8px; margin: 8px 0; }
 .crumbs { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font-size: 13px; margin-bottom: 4px; min-height: 22px; }
 .crumbs .crumb { border: none; background: none; padding: 1px 4px; color: var(--accent, #3b6fe0); }
 .crumbs .crumb:hover { text-decoration: underline; }
 .crumbs .crumb.current { color: inherit; font-weight: 600; cursor: default; text-decoration: none; }
 .crumbs .sep { color: var(--muted, #6b7280); }
 .crumbs .span { color: var(--muted, #6b7280); font-size: 12px; margin-left: 6px; font-variant-numeric: tabular-nums; }
-.viewport { position: relative; border: 1px solid var(--border, #d0d4db); border-radius: 6px; overflow: hidden;
+.viewport { position: relative; border: 1px solid var(--border, #d0d4db); border-radius: var(--radius, 6px); overflow: hidden;
             background: var(--bg, transparent); outline: none; }
 .viewport:focus-visible { border-color: var(--accent, #3b6fe0); }
 canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
@@ -160,7 +161,7 @@ canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
 .spacer { width: 1px; height: 1px; }
 .info { display: flex; gap: 8px; align-items: center; font-size: 12px; min-height: 24px; margin-top: 4px; flex-wrap: wrap; }
 .info .type { font-weight: 600; }
-.info .ref { color: var(--muted, #6b7280); border: 1px solid var(--border, #d0d4db); border-radius: 4px; padding: 0 4px; }
+.info .ref { color: var(--muted, #6b7280); border: 1px solid var(--border, #d0d4db); border-radius: var(--radius, 4px); padding: 0 4px; }
 .info .muted, .hint { color: var(--muted, #6b7280); }
 .info button { padding: 0 8px; line-height: 18px; font-size: 12px; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 3px; }

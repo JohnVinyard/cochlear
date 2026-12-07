@@ -43,9 +43,9 @@ export class VectorBars extends HTMLElement {
                 }
                 canvas { display: block; cursor: crosshair; }
                 .tip { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); display: none;
-                       pointer-events: none; white-space: nowrap; padding: 2px 6px; border-radius: 4px;
-                       font: 11px/1.3 system-ui, sans-serif; font-variant-numeric: tabular-nums;
-                       background: #2c2c2a; color: #f0efec; z-index: 1;
+                       pointer-events: none; white-space: nowrap; padding: 2px 6px; border-radius: var(--radius, 4px);
+                       font: 11px/1.3 var(--font-sans, system-ui, sans-serif); font-variant-numeric: tabular-nums;
+                       background: #36322c; color: #efe4cc; z-index: 1;
                        box-shadow: 0 0 0 1px rgba(255,255,255,0.10), 0 2px 8px rgba(0,0,0,0.3); }
             </style>
             <canvas role="img"></canvas>

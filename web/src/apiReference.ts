@@ -5,6 +5,11 @@
  * our origin rendering some other spec).
  */
 import { config } from './config';
+import './styles/api-reference.css';
+import { followTheme } from './theme';
+
+// Elements only goes dark when told to, with data-theme
+followTheme();
 
 const docs = document.createElement('elements-api');
 // Elements reads its (camelCase) attributes as written

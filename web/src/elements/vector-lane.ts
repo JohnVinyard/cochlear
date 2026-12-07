@@ -42,7 +42,7 @@ export class VectorLane extends HTMLElement {
         const root = this.attachShadow({ mode: 'open' });
         root.innerHTML = `
             <style>
-                :host { display: block; font: 11px/1.3 system-ui, sans-serif; margin: 4px 0; }
+                :host { display: block; font: 11px/1.3 var(--font-sans, system-ui, sans-serif); margin: 4px 0; }
                 .label { display: flex; gap: 8px; opacity: .8; margin-bottom: 2px; }
                 .hover { margin-left: auto; font-variant-numeric: tabular-nums; }
                 .plot { position: relative; }
@@ -156,7 +156,7 @@ export class VectorLane extends HTMLElement {
         }
         for (const [s, colour] of [
             [this.hovered, 'rgba(255,255,255,0.9)'],
-            [this._segments.find((s) => s.id === this._selected), '#e5484d'],
+            [this._segments.find((s) => s.id === this._selected), '#e4482a'],
         ] as const) {
             if (!s) continue;
             g.strokeStyle = colour;

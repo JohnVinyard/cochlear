@@ -153,13 +153,13 @@ const hex = (h: string): Rgb => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2),
 /**
  * Colour by sound, for the dark plot. In a scatterplot any two colours can
  * end up side by side, and only three categorical colours stay distinct for
- * every pair (colour-blind readers included; validated against #1a1a19), so
+ * every pair (colour-blind readers included; validated against #1d1b19), so
  * the three sounds with the most points get them, and the rest are "other".
  * Hovering a point highlights its whole sound, which identifies the rest.
  */
-const SOUND_COLOURS = ['#3987e5', '#d95926', '#199e70'].map(hex);
-const OTHER_COLOUR = hex('#6b6a65');
-const QUERY_COLOUR = hex('#f0efec');
+const SOUND_COLOURS = ['#3d94c4', '#e4482a', '#2f9a64'].map(hex);
+const OTHER_COLOUR = hex('#6e675b');
+const QUERY_COLOUR = hex('#efe4cc');
 
 interface Key {
     colourOf: (r: Result) => Rgb;

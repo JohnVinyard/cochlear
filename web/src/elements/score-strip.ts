@@ -23,10 +23,10 @@ export interface StripEvent {
 }
 
 const MAX_LANES = 4;
-const BLOCK = '#3987e5';
-const BLOCK_NEW = '#f0efec';
-const LANE_LINE = '#2c2c2a';
-const MUTED = '#898781';
+const BLOCK = '#3d94c4';
+const BLOCK_NEW = '#efe4cc';
+const LANE_LINE = '#36322c';
+const MUTED = '#b9af9b';
 
 export class ScoreStrip extends HTMLElement {
     static get observedAttributes() {
@@ -46,8 +46,8 @@ export class ScoreStrip extends HTMLElement {
                 :host { display: block; position: relative; }
                 canvas { display: block; width: 100%; }
                 .tip { position: absolute; bottom: calc(100% + 4px); display: none; pointer-events: none;
-                       white-space: nowrap; padding: 2px 6px; border-radius: 4px; transform: translateX(-50%);
-                       font: 11px/1.3 system-ui, sans-serif; background: #2c2c2a; color: #f0efec;
+                       white-space: nowrap; padding: 2px 6px; border-radius: var(--radius, 4px); transform: translateX(-50%);
+                       font: 11px/1.3 var(--font-sans, system-ui, sans-serif); background: #36322c; color: #efe4cc;
                        box-shadow: 0 0 0 1px rgba(255,255,255,0.10); }
             </style>
             <canvas aria-hidden="true"></canvas><div class="tip"></div>`;
@@ -143,7 +143,7 @@ export class ScoreStrip extends HTMLElement {
         }
         if (!visible.length) {
             g.fillStyle = MUTED;
-            g.font = '12px system-ui, sans-serif';
+            g.font = '12px Archivo, system-ui, sans-serif';
             g.textBaseline = 'middle';
             g.fillText('Recording: play something, anywhere', 8, height / 2);
         }

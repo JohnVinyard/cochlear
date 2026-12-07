@@ -6,7 +6,7 @@ import { useScore } from './score/store';
 import { setTheme, useTheme } from './theme';
 
 /** Below this width the links live in a drawer (keep in step with styles/header.css) */
-const DRAWER_QUERY = '(max-width: 1023px)';
+const DRAWER_QUERY = '(max-width: 1199px)';
 
 /** "Score" in the nav, with a red dot while recording */
 const ScoreLink = () => {

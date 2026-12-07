@@ -126,12 +126,12 @@ export class AnnotationTimeline extends HTMLElement {
         const pct = (seconds: number) => `${(seconds / this.duration) * 100}%`;
         root.innerHTML = `
             <style>
-                :host { display: block; position: relative; font: 11px/1 system-ui, sans-serif; }
+                :host { display: block; position: relative; font: 11px/1 var(--font-sans, system-ui, sans-serif); }
                 .lanes { position: relative; height: ${Math.max(1, lanes.length) * LANE_HEIGHT_PX}px;
                          background: var(--annotation-timeline-background, rgba(127,127,127,0.08)); }
                 .segment { position: absolute; height: ${LANE_HEIGHT_PX - 4}px; box-sizing: border-box;
                            padding: 3px 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-                           cursor: pointer; border-radius: 3px; min-width: 3px;
+                           cursor: pointer; border-radius: var(--radius, 3px); min-width: 3px;
                            background: var(--annotation-timeline-segment, #5b8def); color: #fff; }
                 .segment:hover { filter: brightness(1.15); }
                 .playhead { position: absolute; top: 0; bottom: 0; width: 1px; display: none;

@@ -30,10 +30,10 @@ export interface ScatterPoint {
     group?: string | number;
 }
 
-/** Chart chrome, dark (see the dataviz palette's "chart chrome & ink") */
-const SURFACE = 0x1a1a19;
-const AXIS = 0x4a4945;
-const GRID = 0x2c2c2a;
+/** Chart chrome, always dark: the style guide's ink */
+const SURFACE = 0x1d1b19;
+const AXIS = 0x5f574a;
+const GRID = 0x36322c;
 const EXTENT = 1.15;
 /** How far towards the background dimmed points go */
 const DIM = 0.78;
@@ -81,11 +81,11 @@ export class Scatter3d extends HTMLElement {
         root.innerHTML = `
             <style>
                 :host { display: block; position: relative; height: ${HEIGHT}px; touch-action: none; }
-                canvas { display: block; width: 100%; height: 100%; border-radius: 6px; background: #1a1a19;
+                canvas { display: block; width: 100%; height: 100%; border-radius: var(--radius, 6px); background: #1d1b19;
                          box-shadow: inset 0 0 0 1px rgba(255,255,255,0.10); }
-                .tip { position: absolute; pointer-events: none; padding: 4px 8px; border-radius: 4px; display: none;
-                       font: 12px/1.3 system-ui, sans-serif; white-space: nowrap; color: #f0efec;
-                       background: #2c2c2a; box-shadow: 0 0 0 1px rgba(255,255,255,0.10), 0 4px 12px rgba(0,0,0,0.4); }
+                .tip { position: absolute; pointer-events: none; padding: 4px 8px; border-radius: var(--radius, 4px); display: none;
+                       font: 12px/1.3 var(--font-sans, system-ui, sans-serif); white-space: nowrap; color: #efe4cc;
+                       background: #36322c; box-shadow: 0 0 0 1px rgba(255,255,255,0.10), 0 4px 12px rgba(0,0,0,0.4); }
             </style>
             <div class="tip"></div>`;
         this.camera.position.set(1.6, 1.1, 2.6);

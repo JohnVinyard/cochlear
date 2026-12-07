@@ -43,6 +43,25 @@ export const playSpan = (
 };
 
 /**
+ * `<audio-view>` has no styling hooks (its background is a fixed gradient), and
+ * rewrites its shadow root's contents on every render. A stylesheet adopted by
+ * the shadow root survives that, and comes after the element's own.
+ */
+const artField = new CSSStyleSheet();
+artField.replaceSync(`
+    .audio-view-container { background: var(--pine); border-color: var(--border); }
+    .audio-view-button { background-color: var(--paper); color: var(--ink); border-radius: var(--radius);
+                         font: 700 13px/1.5 var(--font-sans); font-stretch: var(--stretch-display); text-transform: uppercase; }
+    .audio-view-button:hover { background-color: var(--ink); color: var(--paper); }
+    .audio-view-playhead { background-color: var(--saffron); box-shadow: none; }
+    .audio-view-loading { color: var(--paper); font-family: var(--font-sans); }
+    .audio-view-loading-track { background-color: rgba(255, 255, 255, 0.25); }
+    .audio-view-loading-bar { background-color: var(--blush); }
+`);
+/** The waveform, on pine: --blush (the attribute goes to a canvas, which can't read custom properties) */
+const WAVEFORM = '#f2a3b8';
+
+/**
  * Wraps `<audio-view>`.
  *
  * React 19 assigns *properties* (not attributes) on custom elements when the
@@ -52,7 +71,7 @@ export const playSpan = (
  * attributes explicitly instead.
  */
 export const AudioView = forwardRef<AudioViewElement | null, AudioViewProps>(function AudioView(
-    { id, src, height = 200, samples = 4096, scale = 1, view = 'time-series', controls = true, color, onPlayed },
+    { id, src, height = 200, samples = 4096, scale = 1, view = 'time-series', controls = true, color = WAVEFORM, onPlayed },
     forwardedRef
 ) {
     const ref = useRef<AudioViewElement | null>(null);
@@ -61,18 +80,20 @@ export const AudioView = forwardRef<AudioViewElement | null, AudioViewProps>(fun
     useLayoutEffect(() => {
         const el = ref.current;
         if (!el) return;
-        const attrs: Record<string, string | null> = {
+        // the element uses an existing shadow root, if it has one
+        const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
+        if (!root.adoptedStyleSheets.includes(artField)) root.adoptedStyleSheets.push(artField);
+        const attrs: Record<string, string> = {
             src,
             height: String(height),
             samples: String(samples),
             scale: String(scale),
             view,
             controls: controls ? '' : 'false',
-            color: color ?? null,
+            color,
         };
         for (const [name, value] of Object.entries(attrs)) {
-            if (value === null) el.removeAttribute(name);
-            else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+            if (el.getAttribute(name) !== value) el.setAttribute(name, value);
         }
     }, [src, height, samples, scale, view, controls, color]);
 

@@ -51,7 +51,8 @@ export const TimeAgo = ({ iso }: { iso: string }) => {
 export const AccessBadge = ({ access }: { access: AnnotationResource['access'] }) => {
     if (access === undefined) return null;
     const label = access === null ? 'private' : access === '*' ? 'public' : `shared with ${access.join(', ')}`;
-    return <span className="badge">{label}</span>;
+    const kind = access === null ? ' private' : access === '*' ? ' public' : '';
+    return <span className={`badge${kind}`}>{label}</span>;
 };
 
 /**
@@ -230,7 +231,7 @@ export const AnnotationTable = ({
                         <td onClick={(e) => a.kv && e.stopPropagation()}>
                             <AnnotationValue a={a} compact />
                         </td>
-                        <td><ApiLink href={a.links.created_by!.href}>user {a.created_by}</ApiLink></td>
+                        <td className="nowrap"><ApiLink href={a.links.created_by!.href}>user {a.created_by}</ApiLink></td>
                         <td><AccessBadge access={a.access} /></td>
                     </tr>
                 ))}

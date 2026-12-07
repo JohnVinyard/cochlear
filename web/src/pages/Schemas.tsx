@@ -32,7 +32,7 @@ export const SchemasPage = () => {
                             <td>{s.kind}{s.vector_dim ? `(${s.vector_dim})` : ''}</td>
                             <td className="number"><AnnotationCount schema={s} /></td>
                             <td>{s.description}</td>
-                            <td><ApiLink href={s.links.created_by!.href}>user {s.created_by}</ApiLink></td>
+                            <td className="nowrap"><ApiLink href={s.links.created_by!.href}>user {s.created_by}</ApiLink></td>
                         </tr>
                     ))}
                 </tbody>
@@ -97,7 +97,7 @@ export const SchemaPage = () => {
     const s = schema.data;
     return (
         <>
-            <h1>{s.ref}</h1>
+            <h1 className="verbatim">{s.ref}</h1>
             <p>{s.description}</p>
             <dl className="props">
                 <dt>kind</dt><dd>{s.kind}{s.vector_dim ? ` (dimension ${s.vector_dim})` : ''}</dd>

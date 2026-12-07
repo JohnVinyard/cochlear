@@ -9,7 +9,7 @@
  * Breakpoints can't be custom properties (media queries don't read them), so
  * they're documented here and repeated literally:
  *   --bp-sm   640px   phones          up to 639px
- *   --bp-lg  1024px   tablets         640px to 1023px; desktop from 1024px
+ *   --bp-lg  1200px   tablets         640px to 1199px; desktop from 1200px
  */
 :root {
     /*
@@ -20,75 +20,118 @@
      */
     color-scheme: light dark;
 
-    /* ---- colour: surfaces and ink ---- */
-    --bg: light-dark(#ffffff, #15171b);         /* page */
-    --panel: light-dark(#f6f7f9, #1d2026);      /* raised / inset surfaces */
-    --fg: light-dark(#1b1d21, #e6e7ea);         /* body text */
-    --muted: light-dark(#6b7280, #9aa0aa);      /* secondary text */
-    --border: light-dark(#e2e4e9, #2b2f36);
-    --accent: light-dark(#3b6fe0, #6f98ff);     /* links, primary buttons, focus */
-    --on-accent: #ffffff;                       /* text on an --accent (or --danger / --record) fill */
-    --danger: light-dark(#d13b3b, #ff6b6b);
-    --record: #e5484d;                          /* the score's record dot / button */
-    --star: #eda100;                            /* a favorited ★ */
-    --star-hover: #c98500;
-    --scrim: light-dark(rgba(15, 17, 21, 0.45), rgba(0, 0, 0, 0.55));   /* behind drawers and dialogs */
+    /*
+     * ---- colour: the palette ----
+     * The "Bauhaus prints" style guide.  Paper and ink carry the interface;
+     * pine, petrol and vermilion are the working colours; the rest belong to
+     * pattern and data.  These don't change with the theme: prints and art
+     * fields look the same in both.  Interface styles use the roles below.
+     */
+    --paper: #efe4cc;
+    --ink: #1d1b19;
+    --pine: #1f6b45;
+    --petrol: #0f5e86;
+    --vermilion: #e4482a;
+    --saffron: #f0b51e;
+    --blush: #f2a3b8;
+    --plum: #6b1f3a;
+    --indigo: #3b3a9e;
+
+    /* ---- colour: roles ---- */
+    --bg: light-dark(#f4ecd9, #191715);         /* page */
+    --panel: light-dark(#ebe0c6, #211f1c);      /* raised / inset surfaces */
+    --fg: light-dark(#1d1b19, #f1e8d3);         /* body text, and the rules and outlines drawn in ink */
+    --muted: light-dark(#5f574a, #b9af9b);      /* secondary text */
+    --border: light-dark(#d9ccb0, #36322c);     /* quiet hairlines */
+    --primary: var(--pine);                     /* main actions */
+    --on-primary: #ffffff;                      /* text on --primary, --danger-fill and --record */
+    /* petrol, vermilion and indigo are too dark (or too light) to read as text
+       on one ground or the other, so these are steps of the same hues */
+    --accent: light-dark(#0f5e86, #7cc0e4);     /* links, selection */
+    --on-accent: light-dark(#ffffff, #1d1b19);  /* text on an --accent fill */
+    --danger: light-dark(#b8321a, #ff8066);     /* error text */
+    --danger-fill: var(--vermilion);
+    --focus: light-dark(#3b3a9e, #9c9bf0);
+    --record: var(--vermilion);                 /* the score's record dot / button */
+    --star: light-dark(#a87400, #f0b51e);       /* a favorited ★ */
+    --star-hover: light-dark(#7d5600, #f7cf66);
+    --scrim: light-dark(rgba(29, 27, 25, 0.45), rgba(0, 0, 0, 0.55));   /* behind drawers and dialogs */
     --swatch-ring: rgba(127, 127, 127, 0.35);
 
-    /* <vector-bars> (src/elements/vector-bars.ts) */
-    --vector-bars-color: light-dark(#2a78d6, #3987e5);
-    --vector-bars-baseline: light-dark(#c3c2b7, #383835);
+    /* our custom elements (src/elements/*.ts) */
+    --vector-bars-color: light-dark(#0f5e86, #3d94c4);
+    --vector-bars-baseline: light-dark(#b9af9b, #4a453d);
+    --annotation-timeline-segment: var(--petrol);
+    --annotation-timeline-playhead: var(--vermilion);
+    --annotation-timeline-background: var(--panel);
+    --timeseries-view-line: light-dark(#0f5e86, #7cc0e4);
+    --timeseries-view-playhead: var(--vermilion);
+    --timeseries-view-background: var(--panel);
+    --vector-lane-playhead: var(--vermilion);
+    --vector-lane-background: var(--panel);
+    --json-view-background: var(--ink);
+    --json-view-text: var(--paper);
+    --json-view-key: #7cc0e4;
+    --json-view-string: var(--blush);
+    --json-view-number: var(--saffron);
+    --json-view-literal: #ff8066;
 
     /* an always-dark strip (the score bar), whatever the theme */
-    --inverse-bg: #1a1a19;
-    --inverse-fg: #f0efec;
-    --inverse-muted: #898781;
-    --inverse-subtle: #c3c2b7;
-    --inverse-accent: #8fb8ff;
+    --inverse-bg: var(--ink);
+    --inverse-fg: var(--paper);
+    --inverse-muted: #b9af9b;
+    --inverse-subtle: #d9ccb0;
+    --inverse-accent: var(--saffron);
 
-    /* ---- type ---- */
-    --font-sans: system-ui, -apple-system, sans-serif;
+    /* ---- type: one family, two widths (loaded in index.html) ---- */
+    --font-sans: Archivo, system-ui, sans-serif;
     --font-mono: ui-monospace, monospace;
+    --stretch-display: 125%;    /* Archivo Expanded: titles and buttons, in heavy capitals */
     --text-2xs: 11px;
-    --text-xs: 12px;
-    --text-sm: 13px;
-    --text-md: 14px;            /* base */
-    --text-lg: 1.1em;           /* relative: a step up from its context */
-    --leading: 1.5;
+    --text-xs: 13px;            /* series labels, hints */
+    --text-sm: 14px;            /* tables, navigation */
+    --text-md: 16px;            /* base */
+    --text-subhead: 20px;
+    --text-heading: clamp(24px, 3vw, 30px);
+    --text-display: clamp(28px, 4.4vw, 48px);
+    --leading: 1.6;
+    --tracking-caps: 0.04em;    /* small capitals */
     --weight-medium: 500;
     --weight-bold: 600;
+    --weight-heading: 800;
+    --weight-display: 900;
 
-    /* ---- space ---- */
+    /* ---- space: an 8px step ---- */
     --space-3xs: 2px;
     --space-2xs: 4px;
-    --space-xs: 6px;
     --space-sm: 8px;
-    --space-md: 12px;
-    --space-lg: 16px;
-    --space-xl: 24px;
-    --space-2xl: 32px;
-    --gutter: var(--space-lg);  /* page side padding; tighter on phones */
+    --space-md: 16px;
+    --space-lg: 24px;
+    --space-xl: 32px;
+    --space-2xl: 48px;
+    --space-3xl: 64px;
+    --gutter: max(5vw, var(--space-md));    /* page side padding */
 
     /* ---- shape ---- */
-    --radius-sm: 4px;
-    --radius-md: 6px;
-    --radius-lg: 8px;
-    --radius-pill: 999px;
+    --radius: 2px;
+    --radius-pill: 999px;       /* switches */
     --border-width: 1px;
-    --focus-ring: 2px solid var(--accent);
+    --rule-width: 1.5px;        /* ink outlines and rules */
+    --focus-ring: 3px solid var(--focus);
 
     /* ---- elevation ---- */
     --shadow-drawer: -8px 0 24px light-dark(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.5));
     --shadow-bar: 0 -1px 0 rgba(255, 255, 255, 0.10), 0 -4px 12px rgba(0, 0, 0, 0.25);
+    --shadow-print: 0 1px 0 rgba(0, 0, 0, 0.08), 0 10px 24px -12px rgba(0, 0, 0, 0.35);
 
     /* ---- layering ---- */
     --z-bar: 20;                /* the score bar */
     --z-header: 30;             /* the sticky header, and its drawer */
 
     /* ---- layout ---- */
-    --page-max: 1100px;
+    --page-max: 1240px;
     --page-narrow: 480px;
-    --header-height: 48px;
+    --header-height: 64px;
     --drawer-width: 320px;
     --tap-target: 44px;         /* minimum touch target */
 
@@ -100,10 +143,6 @@
 
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
-
-@media (max-width: 639px) {
-    :root { --gutter: var(--space-md); }
-}
 
 @media (prefers-reduced-motion: reduce) {
     :root { --duration-fast: 0ms; --duration-medium: 0ms; }

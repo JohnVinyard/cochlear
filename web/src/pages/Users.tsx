@@ -18,7 +18,7 @@ export const UserPage = () => {
     const u = user.data;
     return (
         <>
-            <h1>{u.user_name}</h1>
+            <h1 className="verbatim">{u.user_name}</h1>
             {u.about_me && <p>{u.about_me}</p>}
             {u.info_url && <p><a href={u.info_url}>{u.info_url}</a></p>}
             <p className="row">
@@ -77,6 +77,26 @@ export const MePage = () => {
     );
 };
 
+/** Copies `text`, saying so (or that it couldn't) for a moment */
+const CopyButton = ({ text }: { text: string }) => {
+    const [label, setLabel] = useState('Copy');
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(text);
+            setLabel('Copied');
+        } catch {
+            // permission denied, or not a secure context
+            setLabel('Copy failed');
+        }
+        setTimeout(() => setLabel('Copy'), 1200);
+    };
+    return (
+        <button type="button" className="secondary" title="Copy to clipboard" onClick={copy}>
+            <span aria-live="polite">{label}</span>
+        </button>
+    );
+};
+
 export const ApiKeysPage = () => {
     const me = useResource<UserResource>('/users/me');
     const keys = useResource<{ items: ApiKeyResource[] }>('/api-keys');
@@ -129,7 +149,10 @@ export const ApiKeysPage = () => {
                     <p>
                         New key <strong>{created.name}</strong>. Copy it now; it won't be shown again:
                     </p>
-                    <code>{created.secret}</code>
+                    <div className="secret-value">
+                        <code>{created.secret}</code>
+                        <CopyButton text={created.secret} />
+                    </div>
                 </div>
             )}
             <form onSubmit={create} className="stack panel">
