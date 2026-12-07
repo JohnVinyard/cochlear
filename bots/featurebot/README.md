@@ -40,8 +40,9 @@ with a 401).
 Audio comes from each sound's `audio_url`, unless a mirror maps the URL to a
 local file. Compose mounts `AUDIO_DATA_DIR` (set it in `.env`; see
 `.env.example`) at `/audio`, and maps MusicNet's URLs to
-`/audio/musicnet/{train,test}_data/<id>.wav`. Without it, MusicNet's audio
-would be downloaded: about 20 GB.
+`/audio/musicnet/{train,test}_data/<id>.wav`, and LJ Speech's to
+`/audio/LJSpeech-1.1/wavs/<id>.wav`. Without it, their audio would be
+downloaded: about 20 GB for MusicNet alone.
 
 Outside docker:
 

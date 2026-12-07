@@ -193,7 +193,7 @@ services:
     environment:
       <<: *bot-env
       COCHLEA_API_KEY_FILE: /app/.data/bots/featurebot.key
-      FEATUREBOT_MIRRORS: "https://music-net.s3.us-east-1.amazonaws.com/=/audio/musicnet/train_data/{}.wav;https://music-net.s3.us-east-1.amazonaws.com/=/audio/musicnet/test_data/{}.wav"
+      FEATUREBOT_MIRRORS: "https://music-net.s3.us-east-1.amazonaws.com/=/audio/musicnet/train_data/{}.wav;https://music-net.s3.us-east-1.amazonaws.com/=/audio/musicnet/test_data/{}.wav;https://lj-speech.s3.us-east-1.amazonaws.com/=/audio/LJSpeech-1.1/wavs/{}"
 
   # follows featurebot's onsets, giving each a vector for search (bots/segmentbot)
   segmentbot:

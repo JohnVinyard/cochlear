@@ -26,5 +26,6 @@ are in [`../bots`](../bots).) Each one:
 
 | Integration | Dataset |
 |---|---|
+| [`ljspeech/`](ljspeech) | [LJ Speech](https://keithito.com/LJ-Speech-Dataset/): short clips of one speaker reading from books, with transcriptions (the 8,190 of 13,100 that are mirrored) |
 | [`musicnet/`](musicnet) | [MusicNet](https://zenodo.org/records/5120004): 330 classical recordings with 1M note labels |
 | [`phatdrumloops/`](phatdrumloops) | [phatdrumloops.com](https://www.phatdrumloops.com/beats.php): 196 drum breaks, with the site's notes on each |
