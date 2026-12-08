@@ -15,6 +15,7 @@
  * Properties:
  *   document    a document (object or JSON string), instead of `src`. Setting it resets the view.
  *   maxDepth    reflects `max-depth`
+ *   marked      instance paths of nodes to pick out (e.g. the results of a search), or null
  *   selection   the selected span of time, { start_seconds, end_seconds } or null
  *   zoom        how many times the timeline is magnified now (the attribute isn't updated)
  *   visibleRange the span of time the timeline shows, { start_seconds, end_seconds }
@@ -170,6 +171,7 @@ canvas { display: block; position: sticky; left: 0; cursor: crosshair; touch-act
 .row { display: flex; gap: 6px; align-items: baseline; padding: 1px 4px; border-radius: var(--radius, 4px); cursor: default;
        white-space: nowrap; }
 .row:hover { background: var(--panel, #f6f7f9); }
+.row.marked { background: color-mix(in srgb, var(--accent, #3b6fe0) 22%, transparent); }
 .row.selected { outline: 1px solid var(--accent, #3b6fe0); }
 .toggle { width: 14px; display: inline-block; text-align: center; cursor: pointer; color: var(--muted, #6b7280); }
 .type { font-weight: 600; }
@@ -235,6 +237,9 @@ export class CodecViewer extends HTMLElement {
     private legend: LegendEntry[] = [];
     /** A group picked in the legend: only its events stand out */
     private highlight: string | null = null;
+    private _marked: ReadonlySet<string> | null = null;
+    /** How many marked nodes are somewhere inside each node */
+    private markedInside = new Map<string, number>();
 
     constructor() {
         super();
@@ -345,6 +350,32 @@ export class CodecViewer extends HTMLElement {
         this._document = doc;
         // nothing to keep the first time
         this.load(this.open !== null);
+    }
+
+    get marked(): string[] | null {
+        return this._marked && [...this._marked];
+    }
+
+    set marked(paths: Iterable<string> | null) {
+        this._marked = paths && new Set(paths);
+        this.countMarked();
+        this.renderTree();
+        this.drawTimeline();
+    }
+
+    private countMarked() {
+        this.markedInside.clear();
+        for (const path of this._marked ?? []) {
+            for (let p = this.parentOf.get(path); p; p = this.parentOf.get(p)) {
+                this.markedInside.set(p, (this.markedInside.get(p) ?? 0) + 1);
+            }
+        }
+    }
+
+    /** Whether a node, or a pattern it's in, is marked */
+    private isMarked(path: string): boolean {
+        for (let p: string | null | undefined = path; p; p = this.parentOf.get(p)) if (this._marked?.has(p)) return true;
+        return false;
     }
 
     get selection(): Selection | null {
@@ -501,6 +532,7 @@ export class CodecViewer extends HTMLElement {
             return d;
         };
         nodes.forEach((n) => depth(n.path));
+        this.countMarked();
 
         // greedy lanes for leaves: each goes in the first lane that's free
         const leaves = nodes.filter((n) => !this.childrenOf.has(n.path)).sort((a, b) => a.start_seconds - b.start_seconds);
@@ -893,7 +925,7 @@ export class CodecViewer extends HTMLElement {
             })
             .join(' · ');
         const end = layout.start_seconds + layout.duration_seconds;
-        const row = `<div class="row${path === this.selected ? ' selected' : ''}" data-action="select" data-path="${escape(path)}">
+        const row = `<div class="row${path === this.selected ? ' selected' : ''}${this._marked?.has(path) ? ' marked' : ''}" data-action="select" data-path="${escape(path)}">
             <span class="toggle" ${children.length ? `data-action="toggle" data-path="${escape(path)}"` : ''}>${
                 children.length ? (expanded ? '▾' : '▸') : '·'
             }</span>
@@ -907,9 +939,10 @@ export class CodecViewer extends HTMLElement {
         </div>`;
         if (!children.length) return row;
         if (!expanded) {
+            const marked = this.markedInside.get(path);
             return `${row}<div class="children"><span class="collapsed" data-action="toggle" data-path="${escape(path)}">${
                 children.length
-            } node${children.length === 1 ? '' : 's'}…</span></div>`;
+            } node${children.length === 1 ? '' : 's'}…${marked ? ` (${marked} highlighted inside)` : ''}</span></div>`;
         }
         const limit = this.shownChildren.get(path) ?? CHILDREN_PAGE;
         const shown = children.slice(0, limit).map((c) => this.renderNode(c)).join('');
@@ -950,7 +983,8 @@ export class CodecViewer extends HTMLElement {
         const shared = source?.startsWith('/defs/') ? source : undefined;
         const inSelection = (n: NodeLayout) =>
             (!this.selected || within(n.path, this.selected) || (shared !== undefined && within(n.source, shared))) &&
-            (!this.highlight || this.groupOf.get(n.path) === this.highlight);
+            (!this.highlight || this.groupOf.get(n.path) === this.highlight) &&
+            (!this._marked?.size || this.isMarked(n.path));
         const end = start + span;
         this.lanes.forEach((lane, i) => {
             for (const n of lane) {

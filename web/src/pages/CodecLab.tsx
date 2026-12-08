@@ -1,8 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CodecViewer } from '../elements/codec-viewer';
 import '../elements/codec-viewer';
 import type { SprsView, SprsViewMode } from '../elements/sprs-view';
 import '../elements/sprs-view';
+
+// the editor is large, so it's loaded when the pane is first opened
+const CodePane = lazy(() => import('../patterns/CodePane'));
 
 /**
  * A lab (`/labs/codec`, listed on /labs; no sign-in needed) for exploring
@@ -16,26 +19,41 @@ const EXAMPLES: Record<string, () => Promise<{ default: unknown }>> = {
     'musicnet 1727 (as gammatones)': () => import('../../../codec/examples/musicnet-1727-gammatones.json'),
 };
 
-const Viewer = ({ document, maxDepth }: { document: unknown; maxDepth: number }) => {
+/** What a viewer shows */
+interface Shown {
+    document: unknown;
+    /** Instance paths of the nodes to pick out */
+    marked: string[] | null;
+}
+
+const Viewer = ({ document, marked, loaded, maxDepth }: Shown & { loaded: number; maxDepth: number }) => {
     const ref = useRef<CodecViewer | null>(null);
+    const shownLoad = useRef<number | null>(null);
     useLayoutEffect(() => {
         ref.current?.setAttribute('max-depth', String(maxDepth));
     }, [maxDepth]);
     useLayoutEffect(() => {
-        if (ref.current && document !== null) ref.current.document = document;
-    }, [document]);
+        if (!ref.current || document === null) return;
+        // an edit of the same document keeps the view: what's expanded, the zoom, the selection
+        if (shownLoad.current === loaded) ref.current.update(document);
+        else ref.current.document = document;
+        shownLoad.current = loaded;
+    }, [document, loaded]);
+    useLayoutEffect(() => {
+        if (ref.current) ref.current.marked = marked;
+    }, [marked]);
     return <codec-viewer ref={ref} />;
 };
 
 /** The experimental <sprs-view>, whose own toolbar can change the depth and mode too */
 const StructureViewer = ({
     document,
+    marked,
     maxDepth,
     mode,
     onMaxDepth,
     onMode,
-}: {
-    document: unknown;
+}: Shown & {
     maxDepth: number;
     mode: SprsViewMode;
     onMaxDepth: (n: number) => void;
@@ -51,6 +69,9 @@ const StructureViewer = ({
     useLayoutEffect(() => {
         if (ref.current && document !== null) ref.current.document = document;
     }, [document]);
+    useLayoutEffect(() => {
+        if (ref.current) ref.current.marked = marked;
+    }, [marked]);
     useEffect(() => {
         const el = ref.current;
         if (!el) return;
@@ -75,14 +96,25 @@ export const CodecLab = () => {
     const [maxDepth, setMaxDepth] = useState(2);
     const [viewer, setViewer] = useState<ViewerKind>('classic');
     const [jsonError, setJsonError] = useState<string | null>(null);
+    /** How many documents have been loaded (or applied as JSON): edits made by code aren't new ones */
+    const [loaded, setLoaded] = useState(0);
+    /** What the code pane made of `document`, if it's been run */
+    const [result, setResult] = useState<Shown | null>(null);
+    const [codeOpened, setCodeOpened] = useState(false);
+
+    const open = (doc: unknown) => {
+        setDocument(doc);
+        setResult(null);
+        setLoaded((n) => n + 1);
+        setJsonError(null);
+    };
 
     useEffect(() => {
         let cancelled = false;
         EXAMPLES[example]!().then(({ default: doc }) => {
             if (cancelled) return;
-            setDocument(doc);
+            open(doc);
             setText(JSON.stringify(doc, null, 2));
-            setJsonError(null);
         });
         return () => {
             cancelled = true;
@@ -91,12 +123,21 @@ export const CodecLab = () => {
 
     const apply = () => {
         try {
-            setDocument(JSON.parse(text));
-            setJsonError(null);
+            open(JSON.parse(text));
         } catch (e) {
             setJsonError((e as Error).message);
         }
     };
+
+    const keep = () => {
+        if (!result) return;
+        setDocument(result.document);
+        setText(JSON.stringify(result.document, null, 2));
+        setJsonError(null);
+        setResult(null);
+    };
+
+    const shown: Shown = result ?? { document, marked: null };
 
     return (
         <main className="page">
@@ -136,6 +177,24 @@ export const CodecLab = () => {
                     />
                 </label>
             </div>
+            <details className="panel" onToggle={(e) => e.currentTarget.open && setCodeOpened(true)}>
+                <summary>Edit with code</summary>
+                <p className="muted">
+                    Select nodes with a function, then highlight, change, repeat, replace or remove them. <code>doc</code> is
+                    the document; type <code>doc.</code> to see what it can do.
+                </p>
+                {codeOpened && (
+                    <Suspense fallback={<p className="muted">Loading the editor…</p>}>
+                        <CodePane
+                            document={document}
+                            edited={result !== null}
+                            onResult={(r) => setResult({ document: r.document, marked: r.highlighted })}
+                            onReset={() => setResult(null)}
+                            onKeep={keep}
+                        />
+                    </Suspense>
+                )}
+            </details>
             <details className="panel">
                 <summary>Edit JSON</summary>
                 <textarea
@@ -151,10 +210,10 @@ export const CodecLab = () => {
                 </div>
             </details>
             {viewer === 'classic' ? (
-                <Viewer document={document} maxDepth={maxDepth} />
+                <Viewer {...shown} loaded={loaded} maxDepth={maxDepth} />
             ) : (
                 <StructureViewer
-                    document={document}
+                    {...shown}
                     maxDepth={maxDepth}
                     mode={viewer}
                     onMaxDepth={setMaxDepth}

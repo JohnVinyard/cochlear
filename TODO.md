@@ -80,6 +80,7 @@ The design background is in `Audio Annotations API and App.md`.
 The open questions in `codec/SPEC.md` come first, especially parameter overrides on references, and extensions as WebAssembly.
 
 - [ ] Look at `/labs/codec` in a browser. The decoder, the WASM wrapper (under Node) and the dev server are verified, but nobody has heard it play or seen the viewer render yet.
+- [ ] The code pane (`/labs/codec`, `web/src/patterns/`): the API in the loop (e.g. replace each use of a sample with one of its nearest neighbours; code can already `await`); CSS-like string selectors, if predicates get tiresome; save and share code (it runs in a worker, but on our origin, so other people's code needs a real sandbox first)
 - [ ] Build the document in a Worker rather than in the AudioWorklet constructor, which blocks the audio thread while samplers precompute (convolution is the slow part)
 - [ ] Streaming voices for long sources and impulse responses (today leaf modules precompute their whole output)
 - [ ] `<codec-viewer>`: waveform of the rendered output; show which nodes are playing; lanes by group (e.g. a row per sample); tree limited to what's in view; edit parameters in place
@@ -136,6 +137,7 @@ The open questions in `codec/SPEC.md` come first, especially parameter overrides
 
 ## Done
 
+- [x] Edit codec documents with code, on `/labs/codec`: a library to select nodes with a predicate and highlight, change, repeat, replace or remove them (`web/src/patterns/patterns.ts`; it works on the expanded tree, and puts the references back), run in a worker, in an editor (Monaco) with completion from the library's types and the document's own names. No changes to the format
 - [x] Codec draft 0.3: instruments with state. A document declares named `instances`, and `excite` nodes send them events, so an event can reach an instance that's still ringing (`cochlea_codec::Instrument`; the decoder does the scheduling). The first is `org.cochlea.spring-mass` (after `web-components/components/physical.ts`; `strike` and `damp`), with an example on `/labs/codec`. Not yet: finger contact and bowing, instances scoped to a node, audio into instances, saved state for fast seeking (see SPEC.md's open questions)
 
 - [x] Leaf buffers are shared, not copied: an unprocessed sampler plays straight from the provided audio, and samplers (and gammatones) that differ only in gain share one rendered buffer, with gain applied at playback (`BuildContext::shared`, `BufferVoice::shared`). Keyed by content, so it needs no references. 5,000 uses of one 0.5 s atom: 476 MB → 74 MB peak, 1.4 s → 0.16 s, identical output

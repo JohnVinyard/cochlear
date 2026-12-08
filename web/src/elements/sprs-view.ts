@@ -32,6 +32,7 @@
  * Properties:
  *   document   a document (object or JSON string), instead of `src`
  *   mode, maxDepth   reflect their attributes
+ *   marked     instance paths of nodes to outline (e.g. the results of a search), or null
  *   focusPath  the focused node's instance path (e.g. /root/events/1/node); null for the root
  *
  * Methods:
@@ -173,6 +174,9 @@ canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
 `;
 
 export class SprsView extends HTMLElement {
+    private _marked: ReadonlySet<string> | null = null;
+    private markedInside = new Set<string>();
+
     static get observedAttributes() {
         return ['src', 'mode', 'max-depth', 'height', 'pixels-per-second', 'wasm-src', 'base-url'];
     }
@@ -320,6 +324,20 @@ export class SprsView extends HTMLElement {
     set document(doc: unknown) {
         this._document = doc;
         this.load();
+    }
+
+    get marked(): string[] | null {
+        return this._marked && [...this._marked];
+    }
+
+    set marked(paths: Iterable<string> | null) {
+        this._marked = paths && new Set(paths);
+        // a collapsed pattern stands for what's in it, so it's outlined too
+        this.markedInside.clear();
+        for (const path of this._marked ?? []) {
+            for (let i = path.lastIndexOf('/'); i > 0; i = path.lastIndexOf('/', i - 1)) this.markedInside.add(path.slice(0, i));
+        }
+        this.draw();
     }
 
     get focusPath(): string | null {
@@ -861,6 +879,15 @@ export class SprsView extends HTMLElement {
             const sounding = position !== null && box.kind === 'leaf' && position >= n.start && position < n.end && this.isPlayingUnder(n);
             if (box.kind === 'leaf') this.drawLeaf(g, box, r, color, sounding);
             else this.drawPattern(g, box, r, color, v);
+            const marked = this._marked?.has(n.path) || (box.kind === 'collapsed' && this.markedInside.has(n.path));
+            if (marked) {
+                g.save();
+                g.strokeStyle = this.colors.accent;
+                g.lineWidth = 3;
+                this.roundRect(g, r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, this.mode === 'graph' ? (r.y1 - r.y0) / 2 : 3);
+                g.stroke();
+                g.restore();
+            }
             const outline =
                 box === this.hovered ? 2 : playing ? 2 : shared && n !== hovered && n.layout.source === shared ? 1.5 : 0;
             if (outline) {

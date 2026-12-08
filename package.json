@@ -23,7 +23,7 @@
     "cli": "tsx api/src/cli.ts",
     "postinstall": "yarn build-shared",
     "typecheck": "yarn workspace @cochlea/shared build && yarn workspace @cochlea/api typecheck && yarn workspace @cochlea/web typecheck",
-    "test-unit": "yarn workspace @cochlea/api test-unit",
+    "test-unit": "yarn workspace @cochlea/api test-unit && yarn workspace @cochlea/web test-unit",
     "test-api": "yarn workspace @cochlea/api test-api",
     "arch-test": "yarn workspace @cochlea/api arch-test",
     "ready": "yarn typecheck && yarn test-unit && yarn arch-test && yarn test-api",
