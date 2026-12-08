@@ -164,6 +164,9 @@ describe('annotation feeds', () => {
         // whole-sound annotations apply to every time range
         expect(await feed('time_range=25-26')).toEqual([whole, late, text]);
         expect(await feed('time_range=5-21')).toEqual([whole, early, late, text]);
+        // both ends are inclusive: touching counts
+        expect(await feed('time_range=10-20')).toEqual([whole, early, late, text]);
+        expect(await feed('time_range=10.1-19.9')).toEqual([whole, text]);
         expect((await user.client.get(`${sound.links.annotations.href}?time_range=5-1`)).status).toBe(400);
         expect((await user.client.get(`/annotations?time_range=1-2`)).status).toBe(400);
         expect((await user.client.get(`/annotations?schema=nope@1`)).status).toBe(400);

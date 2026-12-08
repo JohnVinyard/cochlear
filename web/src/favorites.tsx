@@ -26,13 +26,13 @@ export interface Span {
 export const favoriteKey = (soundId: number, span: Span | null) =>
     span ? `${soundId}@${span.start_seconds.toFixed(4)}+${span.duration_seconds.toFixed(4)}` : `${soundId}`;
 
-const keyOf = (a: AnnotationResource) =>
-    favoriteKey(
-        a.sound_id,
-        a.start_seconds === null || a.duration_seconds === null
-            ? null
-            : { start_seconds: a.start_seconds, duration_seconds: a.duration_seconds }
-    );
+/** The segment an annotation is of, or null for the whole sound */
+export const spanOf = (a: AnnotationResource): Span | null =>
+    a.start_seconds === null || a.duration_seconds === null
+        ? null
+        : { start_seconds: a.start_seconds, duration_seconds: a.duration_seconds };
+
+const keyOf = (a: AnnotationResource) => favoriteKey(a.sound_id, spanOf(a));
 
 interface State {
     status: 'idle' | 'loading' | 'ready' | 'error';

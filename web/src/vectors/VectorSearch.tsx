@@ -8,6 +8,7 @@ import type { LaneSegment, VectorLane as VectorLaneElement } from '../elements/v
 import '../elements/vector-lane';
 import { SegmentPlayer } from '../audio/segments';
 import { pcaColors } from './pca';
+import { colourBySound, hex, layOut, Legend, type LegendEntry, type Rgb } from './plot';
 import { StarButton } from '../favorites';
 import { recordPlay, registerSound } from '../score/store';
 
@@ -147,67 +148,20 @@ export const VectorLanes = ({
 
 type Result = SimilarAnnotationsResource['items'][number];
 
-type Rgb = [number, number, number];
-const hex = (h: string): Rgb => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as Rgb;
-
-/**
- * Colour by sound, for the dark plot. In a scatterplot any two colours can
- * end up side by side, and only three categorical colours stay distinct for
- * every pair (colour-blind readers included; validated against #1d1b19), so
- * the three sounds with the most points get them, and the rest are "other".
- * Hovering a point highlights its whole sound, which identifies the rest.
- */
-const SOUND_COLOURS = ['#3d94c4', '#e4482a', '#2f9a64'].map(hex);
-const OTHER_COLOUR = hex('#6e675b');
 const QUERY_COLOUR = hex('#efe4cc');
 
 interface Key {
     colourOf: (r: Result) => Rgb;
-    legend: { colour: Rgb; label: string }[];
+    legend: LegendEntry[];
 }
 
 const colourKey = (results: Result[], queryId: number): Key => {
-    const bySound = new Map<number, { sound: Result['sound']; count: number; nearest: number }>();
-    for (const r of results) {
-        if (r.annotation.id === queryId) continue;
-        const e = bySound.get(r.sound.id) ?? { sound: r.sound, count: 0, nearest: Infinity };
-        e.count++;
-        e.nearest = Math.min(e.nearest, r.distance);
-        bySound.set(r.sound.id, e);
-    }
-    // most points first; ties go to the sound with the nearer segment
-    const ranked = [...bySound.values()].sort((a, b) => b.count - a.count || a.nearest - b.nearest);
-    const coloured = new Map(ranked.slice(0, SOUND_COLOURS.length).map((e, i) => [e.sound.id, SOUND_COLOURS[i]!]));
-    const others = ranked.slice(SOUND_COLOURS.length);
-    const title = (s: Result['sound']) => s.title ?? `sound ${s.id}`;
+    const { colourOf, legend } = colourBySound(results.filter((r) => r.annotation.id !== queryId));
     return {
-        colourOf: (r) => (r.annotation.id === queryId ? QUERY_COLOUR : coloured.get(r.sound.id) ?? OTHER_COLOUR),
-        legend: [
-            { colour: QUERY_COLOUR, label: 'the query segment' },
-            ...ranked.slice(0, SOUND_COLOURS.length).map((e) => ({
-                colour: coloured.get(e.sound.id)!,
-                label: `${title(e.sound)} (${e.count})`,
-            })),
-            ...(others.length
-                ? [{
-                      colour: OTHER_COLOUR,
-                      label: `${others.length} other sound${others.length === 1 ? '' : 's'} (${others.reduce((n, e) => n + e.count, 0)})`,
-                  }]
-                : []),
-        ],
+        colourOf: (r) => (r.annotation.id === queryId ? QUERY_COLOUR : colourOf(r.sound.id)),
+        legend: [{ colour: QUERY_COLOUR, label: 'the query segment' }, ...legend],
     };
 };
-
-const Legend = ({ entries }: { entries: Key['legend'] }) => (
-    <ul className="legend">
-        {entries.map(({ colour, label }) => (
-            <li key={label}>
-                <span className="swatch" style={{ background: `rgb(${colour.join(',')})` }} />
-                {label}
-            </li>
-        ))}
-    </ul>
-);
 
 const describe = (r: Result) =>
     `${r.sound.title ?? `sound ${r.sound.id}`} · ${r.annotation.start_seconds!.toFixed(2)}s · distance ${r.distance.toFixed(3)}`;
@@ -239,7 +193,7 @@ export const SimilarSegments = ({ query }: { query: AnnotationResource }) => {
         };
     }, [query.id, limit, otherSounds]);
 
-    // t-SNE, in a worker, streaming positions into the plot as the layout settles
+    // plot them
     useEffect(() => {
         const el = plot.current;
         if (!results || !el) return;
@@ -251,20 +205,7 @@ export const SimilarSegments = ({ query }: { query: AnnotationResource }) => {
             group: r.sound.id,
         }));
         el.points = points;
-        if (results.length < 2) {
-            setProgress('');
-            return;
-        }
-        const worker = new Worker(new URL('./tsne.worker.ts', import.meta.url), { type: 'module' });
-        const iterations = 1000;
-        setProgress(`t-SNE: 0/${iterations}`);
-        worker.onmessage = (e: MessageEvent<{ positions: Float32Array; iteration: number; done: boolean }>) => {
-            el.positions = e.data.positions;
-            setProgress(e.data.done ? '' : `t-SNE: ${e.data.iteration}/${iterations}`);
-        };
-        worker.onerror = (e) => setError(new Error(`t-SNE failed: ${e.message}`));
-        worker.postMessage({ vectors: results.map((r) => r.annotation.vector!), iterations, every: 10 });
-        return () => worker.terminate();
+        return layOut(el, results.map((r) => r.annotation.vector!), setProgress, setError);
     }, [results, query.id]);
 
     const play = useCallback((r: Result, timeStamp?: number) => {

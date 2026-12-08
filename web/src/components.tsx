@@ -143,7 +143,7 @@ export const LicenseBadge = ({ license, compact = false }: { license: string; co
 /** Sounds never change, so each is fetched once per page load, however many annotations refer to it */
 const soundCache = new Map<string, Promise<SoundResource>>();
 
-const loadSound = (href: string): Promise<SoundResource> => {
+export const loadSound = (href: string): Promise<SoundResource> => {
     let p = soundCache.get(href);
     if (!p) {
         p = api<SoundResource>(href);

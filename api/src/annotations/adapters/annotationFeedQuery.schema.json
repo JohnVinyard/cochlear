@@ -23,7 +23,7 @@
         },
         "tags": { "description": "comma-separated; annotations must have all of them", "type": "string", "minLength": 1 },
         "time_range": {
-            "description": "start-end, in seconds (only for a single sound's annotations)",
+            "description": "start-end, in seconds, e.g. 1.5-3: annotations that intersect this range, not only those inside it or with exactly these times. Both ends are inclusive, so annotations that only touch the range match too, as do annotations of the whole sound (those without a start). Annotations are returned whole, in the feed's usual order, not by how much they overlap. Only for a single sound's annotations.",
             "type": "string",
             "pattern": "^[0-9]+(\\.[0-9]+)?-[0-9]+(\\.[0-9]+)?$"
         }

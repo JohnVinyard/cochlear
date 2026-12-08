@@ -2,8 +2,9 @@ import type { SoundResource } from '@cochlea/shared';
 import { useEffect, useRef, useState } from 'react';
 import { playSound, stopPlaying, type Playing, type Span } from '../audio/playback';
 import { formatSeconds, SoundLink, TimeAgo, useSounds } from '../components';
-import { StarButton, useFavorites } from '../favorites';
+import { spanOf, StarButton, useFavorites } from '../favorites';
 import { recordPlay } from '../score/store';
+import { FavoritesPlot } from '../vectors/FavoritesPlot';
 
 /** ▶ plays the favorite (its segment, or the whole sound); ■ stops it */
 const PlayButton = ({ sound, span }: { sound: SoundResource | undefined; span: Span | null }) => {
@@ -72,6 +73,7 @@ export const FavoritesPage = () => {
             {status === 'loading' && <p className="muted">Loading…</p>}
             {status === 'error' && <p className="error">Couldn't load your favorites.</p>}
             {status === 'ready' && !favorites.length && <p className="muted">Nothing starred yet.</p>}
+            {favorites.length > 0 && <FavoritesPlot favorites={favorites} />}
             {favorites.length > 0 && (
                 <table>
                     <thead>
@@ -84,10 +86,7 @@ export const FavoritesPage = () => {
                     </thead>
                     <tbody>
                         {favorites.map((a) => {
-                            const span =
-                                a.start_seconds === null || a.duration_seconds === null
-                                    ? null
-                                    : { start_seconds: a.start_seconds, duration_seconds: a.duration_seconds };
+                            const span = spanOf(a);
                             return (
                                 <tr key={a.id}>
                                     <td className="nowrap">
