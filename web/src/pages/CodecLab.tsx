@@ -12,6 +12,7 @@ import '../elements/sprs-view';
 const EXAMPLES: Record<string, () => Promise<{ default: unknown }>> = {
     drums: () => import('../../../codec/examples/drums.json'),
     gammatones: () => import('../../../codec/examples/gammatones.json'),
+    'spring-mass (stateful instruments)': () => import('../../../codec/examples/spring-mass.json'),
     'musicnet 1727 (as gammatones)': () => import('../../../codec/examples/musicnet-1727-gammatones.json'),
 };
 
@@ -102,8 +103,9 @@ export const CodecLab = () => {
             <h1>Codec lab</h1>
             <p className="muted">
                 An experimental audio codec whose encoded form is a JSON tree of parameters for a pluggable decoder
-                (a sampler, a sequencer, and a gammatone extension), decoded by Rust compiled to WebAssembly in an
-                AudioWorklet. See <code>codec/SPEC.md</code>.
+                (a sampler, a sequencer, and extensions: a gammatone, and a spring-mass instrument whose instances keep
+                ringing between events), decoded by Rust compiled to WebAssembly in an AudioWorklet. See{' '}
+                <code>codec/SPEC.md</code>.
             </p>
             <div className="row">
                 <label className="inline">

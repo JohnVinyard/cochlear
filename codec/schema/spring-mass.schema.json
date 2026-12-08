@@ -1,0 +1,170 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "org.cochlea.spring-mass instance (extension)",
+    "description": "Masses joined by springs, simulated one step per sample",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "type",
+        "unit_frequency",
+        "decay_seconds",
+        "masses",
+        "springs"
+    ],
+    "properties": {
+        "type": {
+            "const": "org.cochlea.spring-mass"
+        },
+        "label": {
+            "type": "string"
+        },
+        "meta": {
+            "type": "object"
+        },
+        "unit_frequency": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Hz: what a mass of weight 1 would sound at, on a spring of stiffness 1. It transposes the whole mesh."
+        },
+        "decay_seconds": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "How long it takes to fall by 60 dB"
+        },
+        "gain": {
+            "type": "number",
+            "default": 1
+        },
+        "masses": {
+            "anyOf": [
+                {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "fixed": {
+                                "type": "boolean",
+                                "default": false,
+                                "description": "Never moves. Springs must connect every mass, maybe via others, to a fixed one."
+                            },
+                            "weight": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "default": 1
+                            },
+                            "output": {
+                                "type": "number",
+                                "default": 1,
+                                "description": "How much its displacement contributes to the sound"
+                            }
+                        }
+                    }
+                },
+                {
+                    "$ref": "document.schema.json#/$defs/reference"
+                }
+            ]
+        },
+        "springs": {
+            "anyOf": [
+                {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                            "between"
+                        ],
+                        "properties": {
+                            "between": {
+                                "type": "array",
+                                "items": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                },
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "description": "The two masses it joins, as indices into masses"
+                            },
+                            "stiffness": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "default": 1
+                            }
+                        }
+                    }
+                },
+                {
+                    "$ref": "document.schema.json#/$defs/reference"
+                }
+            ]
+        }
+    },
+    "$defs": {
+        "event": {
+            "description": "What an excite node can send it",
+            "oneOf": [
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "type",
+                        "mass"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "strike"
+                        },
+                        "label": {
+                            "type": "string"
+                        },
+                        "meta": {
+                            "type": "object"
+                        },
+                        "mass": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Which mass to push, as an index into masses. It can't be a fixed one."
+                        },
+                        "force": {
+                            "type": "number",
+                            "default": 1,
+                            "description": "A mass of weight 1 on a spring of stiffness 1 would swing this far"
+                        }
+                    }
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "type",
+                        "decay_seconds",
+                        "duration_seconds"
+                    ],
+                    "properties": {
+                        "type": {
+                            "const": "damp"
+                        },
+                        "label": {
+                            "type": "string"
+                        },
+                        "meta": {
+                            "type": "object"
+                        },
+                        "decay_seconds": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "How long it would take to fall by 60 dB while damped"
+                        },
+                        "duration_seconds": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "How long it's damped for"
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}

@@ -24,6 +24,7 @@
 pub mod audio;
 pub mod dsp;
 mod error;
+pub mod instrument;
 pub mod modules;
 pub mod node;
 mod refs;
@@ -31,21 +32,25 @@ pub mod resources;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use serde::Serialize;
 use serde_json::Value;
 
+use instrument::{AnyInstrument, Instances, Registered, Schedule};
+
 pub use audio::Audio;
 pub use error::{Error, Result};
+pub use instrument::{event_type, InstanceContext, Instrument, InstrumentState};
 pub use node::{BufferVoice, BuildContext, Child, Module, Node, NodeLayout, NodeRef, ParseContext, Voice};
 pub use resources::{merge_spans, Resource, ResourceRequest, Span};
 
 pub const FORMAT: &str = "cochlea-codec";
 /// The document format version this decoder reads (and any earlier minor version)
-pub const VERSION: &str = "0.2";
+pub const VERSION: &str = "0.3";
 
 /// Type names without a namespace, reserved for the core modules
-pub const CORE_TYPES: [&str; 2] = ["sampler", "sequencer"];
+pub const CORE_TYPES: [&str; 3] = ["sampler", "sequencer", "excite"];
 
 /// `"major.minor"`, as numbers
 fn parse_version(v: &str) -> Option<(u32, u32)> {
@@ -73,6 +78,7 @@ pub fn is_extension_type(name: &str) -> bool {
 pub struct Document {
     pub version: String,
     pub root: Child,
+    instances: Instances,
 }
 
 impl Document {
@@ -82,7 +88,7 @@ impl Document {
     }
 }
 
-/// Information about a registered module
+/// Information about a registered module (or instrument)
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct ModuleInfo {
     #[serde(rename = "type")]
@@ -92,44 +98,67 @@ pub struct ModuleInfo {
 
 pub struct Decoder {
     modules: HashMap<&'static str, Box<dyn Module>>,
+    instruments: HashMap<&'static str, Box<dyn AnyInstrument>>,
     sample_rate: f64,
     resources: HashMap<String, Resource>,
 }
 
 impl Decoder {
-    /// A decoder with the core modules (`sampler`, `sequencer`), rendering at `sample_rate`
+    /// A decoder with the core modules (`sampler`, `sequencer`, `excite`), rendering at `sample_rate`
     pub fn new(sample_rate: f64) -> Self {
-        let mut decoder = Decoder { modules: HashMap::new(), sample_rate, resources: HashMap::new() };
+        let mut decoder = Decoder { modules: HashMap::new(), instruments: HashMap::new(), sample_rate, resources: HashMap::new() };
         decoder.register(modules::Sampler).expect("core modules are unique");
         decoder.register(modules::Sequencer).expect("core modules are unique");
+        decoder.register(modules::Excite).expect("core modules are unique");
         decoder
     }
 
     /// Adds a module. Its `type` must be a reverse-DNS name (see
     /// [`is_extension_type`]) that isn't already registered.
     pub fn register(&mut self, module: impl Module + 'static) -> Result<&mut Self> {
-        let name = module.type_name();
+        self.check_registration(module.type_name(), module.version())?;
+        self.modules.insert(module.type_name(), Box::new(module));
+        Ok(self)
+    }
+
+    /// Adds an instrument, for a document's `instances`. The rules for its
+    /// `type` are the same as for [`register`](Decoder::register), and types
+    /// are unique across both.
+    pub fn register_instrument(&mut self, instrument: impl Instrument) -> Result<&mut Self> {
+        self.check_registration(instrument.type_name(), instrument.version())?;
+        self.instruments.insert(instrument.type_name(), Box::new(Registered(Arc::new(instrument))));
+        Ok(self)
+    }
+
+    fn check_registration(&self, name: &str, version: &str) -> Result<()> {
         if !CORE_TYPES.contains(&name) && !is_extension_type(name) {
             return Err(Error::new(
                 "",
                 format!("extension type \"{name}\" must be a reverse-DNS name, e.g. \"org.example.{name}\""),
             ));
         }
-        if parse_version(module.version()).is_none() {
-            return Err(Error::new("", format!("{name}'s version must be \"major.minor\", not {}", module.version())));
+        if parse_version(version).is_none() {
+            return Err(Error::new("", format!("{name}'s version must be \"major.minor\", not {version}")));
         }
-        if self.modules.contains_key(name) {
+        if self.version_of(name).is_some() {
             return Err(Error::new("", format!("a module for type \"{name}\" is already registered")));
         }
-        self.modules.insert(name, Box::new(module));
-        Ok(self)
+        Ok(())
     }
 
+    /// The version of a registered module or instrument
+    fn version_of(&self, name: &str) -> Option<&'static str> {
+        let module = self.modules.get(name).map(|m| m.version());
+        module.or_else(|| self.instruments.get(name).map(|i| i.version()))
+    }
+
+    /// Every registered module and instrument
     pub fn modules(&self) -> Vec<ModuleInfo> {
         let mut info: Vec<_> = self
             .modules
             .values()
             .map(|m| ModuleInfo { type_name: m.type_name(), version: m.version() })
+            .chain(self.instruments.values().map(|i| ModuleInfo { type_name: i.type_name(), version: i.version() }))
             .collect();
         info.sort_by_key(|m| m.type_name);
         info
@@ -147,10 +176,10 @@ impl Decoder {
     pub fn parse_value(&self, value: &Value) -> Result<Document> {
         let object = value.as_object().ok_or_else(|| Error::new("", "a document must be a JSON object"))?;
         for key in object.keys() {
-            if !matches!(key.as_str(), "$schema" | "format" | "version" | "requires" | "defs" | "root" | "meta") {
+            if !matches!(key.as_str(), "$schema" | "format" | "version" | "requires" | "defs" | "instances" | "root" | "meta") {
                 return Err(Error::new(
                     format!("/{}", refs::escape_token(key)),
-                    "unknown field; a document has format, version, requires, defs, root and meta",
+                    "unknown field; a document has format, version, requires, defs, instances, root and meta",
                 ));
             }
         }
@@ -160,7 +189,7 @@ impl Decoder {
         }
         let version = match object.get("version") {
             Some(Value::String(v)) if parse_version(v).is_some() => v.clone(),
-            _ => return Err(Error::new("/version", "must be a version string, e.g. \"0.2\"")),
+            _ => return Err(Error::new("/version", "must be a version string, e.g. \"0.3\"")),
         };
         if !compatible(&version, VERSION) {
             return Err(Error::new("/version", format!("this decoder reads version {VERSION}, not {version}")));
@@ -170,11 +199,48 @@ impl Decoder {
             None | Some(Value::Object(_)) => {}
             Some(_) => return Err(Error::new("/defs", "must be an object of definitions")),
         }
+        let instances = self.parse_instances(value, object.get("instances"))?;
         let root = object.get("root").ok_or_else(|| Error::new("/root", "a document needs a root node"))?;
         let (root, sources) = refs::expand(value, root, "/root")?;
-        let cx = ParseContext { modules: &self.modules, sources: &sources };
+        let cx = ParseContext {
+            modules: &self.modules,
+            instruments: &self.instruments,
+            instances: &instances,
+            sources: &sources,
+        };
         let root = cx.parse(&root, "/root".into()).map_err(|e| sources.locate(e))?;
-        Ok(Document { version, root })
+        Ok(Document { version, root, instances })
+    }
+
+    /// `"instances": {"low": {"type": "org.cochlea.spring-mass", ...}}`
+    fn parse_instances(&self, document: &Value, instances: Option<&Value>) -> Result<Instances> {
+        let mut out = Instances::default();
+        let Some(instances) = instances else { return Ok(out) };
+        let instances = instances
+            .as_object()
+            .ok_or_else(|| Error::new("/instances", "must be an object of names to instances"))?;
+        for (name, instance) in instances {
+            let path = format!("/instances/{}", refs::escape_token(name));
+            let (value, sources) = refs::expand(document, instance, &path)?;
+            let parsed = self.parse_instance(&NodeRef { path, value: &value }).map_err(|e| sources.locate(e))?;
+            out.0.insert(name.clone(), parsed);
+        }
+        Ok(out)
+    }
+
+    fn parse_instance(&self, instance: &NodeRef) -> Result<Box<dyn instrument::AnyInstance>> {
+        let type_name = instance.type_name()?;
+        instance.label()?;
+        let instrument = self.instruments.get(type_name).ok_or_else(|| {
+            if self.modules.contains_key(type_name) {
+                return instance.error(format!("\"{type_name}\" isn't an instrument, so it can't have instances"));
+            }
+            let mut known: Vec<_> = self.instruments.keys().copied().collect();
+            known.sort();
+            let known = if known.is_empty() { "none".to_string() } else { known.join(", ") };
+            instance.error(format!("unknown instrument \"{type_name}\"; this decoder supports: {known}"))
+        })?;
+        instrument.parse(instance)
     }
 
     /// `"requires": {"org.example.theremin": "0.1"}`: fail up front, and
@@ -190,14 +256,13 @@ impl Decoder {
                 .as_str()
                 .filter(|v| parse_version(v).is_some())
                 .ok_or_else(|| Error::new(&path, "must be a version string, e.g. \"0.1\""))?;
-            let module = self
-                .modules
-                .get(name.as_str())
+            let have = self
+                .version_of(name)
                 .ok_or_else(|| Error::new(&path, format!("this decoder has no module for \"{name}\"")))?;
-            if !compatible(wanted, module.version()) {
+            if !compatible(wanted, have) {
                 return Err(Error::new(
                     &path,
-                    format!("needs {name} {wanted}, but this decoder has {}", module.version()),
+                    format!("needs {name} {wanted}, but this decoder has {have}"),
                 ));
             }
         }
@@ -295,20 +360,25 @@ impl Decoder {
         }
         let layout = RefCell::new(Vec::new());
         let buffers = RefCell::new(HashMap::new());
+        let schedule = RefCell::new(Schedule::default());
         let cx = BuildContext {
             sample_rate: self.sample_rate,
             resources: &self.resources,
             layout: &layout,
             buffers: &buffers,
+            schedule: &schedule,
             type_name: "",
             solo,
             offset_seconds: 0.0,
             time_scale: 1.0,
         };
         let (_, voice) = cx.build(&doc.root, 0.0, 1.0)?;
+        let instance_cx = InstanceContext { sample_rate: self.sample_rate, resources: &self.resources };
+        // building the tree sent the instances their events, so now they can play
+        let instances = schedule.into_inner().build(&doc.instances, &instance_cx)?;
         let mut layout = layout.into_inner();
         layout.sort_by(|a, b| a.start_seconds.total_cmp(&b.start_seconds).then_with(|| a.path.cmp(&b.path)));
-        let mut rendering = Rendering { voice, layout, sample_rate: self.sample_rate, position: 0, start: 0, end: 0 };
+        let mut rendering = Rendering { voice, instances, layout, sample_rate: self.sample_rate, position: 0, start: 0, end: 0 };
         rendering.end = rendering.voice.frames();
         if let Some(path) = solo {
             if let Some(node) = rendering.layout.iter().find(|n| n.path == path) {
@@ -326,6 +396,8 @@ impl Decoder {
 /// A document (or node), ready to render
 pub struct Rendering {
     voice: Box<dyn Voice>,
+    /// Mixed with `voice`, from the start of the document
+    instances: Vec<Box<dyn Voice>>,
     pub layout: Vec<NodeLayout>,
     pub sample_rate: f64,
     position: u64,
@@ -356,10 +428,18 @@ impl Rendering {
         self.position
     }
 
-    /// Moves forward to an absolute frame (rendering is one-way)
+    fn voices(&mut self) -> impl Iterator<Item = &mut Box<dyn Voice>> {
+        std::iter::once(&mut self.voice).chain(&mut self.instances)
+    }
+
+    /// Moves forward to an absolute frame (rendering is one-way). Instances
+    /// that are sounding have to simulate what's skipped.
     pub fn seek(&mut self, frame: u64) {
-        if frame > self.position {
-            self.voice.skip(frame - self.position);
+        let position = self.position;
+        if frame > position {
+            for voice in self.voices() {
+                voice.skip(frame - position);
+            }
             self.position = frame;
         }
     }
@@ -369,7 +449,9 @@ impl Rendering {
     pub fn render(&mut self, out: &mut [f32]) -> usize {
         out.fill(0.0);
         let n = (self.remaining() as usize).min(out.len());
-        self.voice.render(&mut out[..n]);
+        for voice in self.voices() {
+            voice.render(&mut out[..n]);
+        }
         self.position += n as u64;
         n
     }

@@ -199,7 +199,7 @@ fn modules_can_be_registered_once() {
     let mut d = Decoder::new(RATE);
     assert!(d.register(modules::Sampler).is_err());
     let names: Vec<_> = d.modules().into_iter().map(|m| m.type_name).collect();
-    assert_eq!(names, vec!["sampler", "sequencer"]);
+    assert_eq!(names, vec!["excite", "sampler", "sequencer"]);
 }
 
 fn with_defs(defs: Value, root: Value) -> Value {
@@ -513,4 +513,242 @@ fn processed_samplers_at_different_gains_sound_like_one_scaled() {
     for (i, s) in one.iter().enumerate() {
         assert!((many[i] - 0.5 * s).abs() < 1e-6 && (many[100 + i] + 3.0 * s).abs() < 1e-6, "frame {i}");
     }
+}
+
+/// A recurrent system, nothing like a physical model. It runs at its own
+/// (control) rate, `h = tanh(recurrence * h + input)` once every 4 frames, and
+/// reads a wavetable from a resource: `out = h * table[frame % len]`. Events
+/// either hold an input for a while or reset the state.
+struct Recurrent;
+
+struct RecurrentConfig {
+    recurrence: f32,
+    table: String,
+}
+
+enum RecurrentEvent {
+    Input { value: f32, steps: usize },
+    Reset,
+}
+
+struct RecurrentState {
+    recurrence: f32,
+    table: std::sync::Arc<Audio>,
+    h: f32,
+    input: f32,
+    steps: usize,
+    frame: usize,
+}
+
+impl Instrument for Recurrent {
+    type Config = RecurrentConfig;
+    type Event = RecurrentEvent;
+    type State = RecurrentState;
+
+    fn type_name(&self) -> &'static str {
+        "org.example.recurrent"
+    }
+    fn version(&self) -> &'static str {
+        "0.1"
+    }
+    fn parse(&self, instance: &NodeRef) -> Result<RecurrentConfig> {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Params {
+            recurrence: f32,
+            table: String,
+        }
+        let p: Params = instance.params()?;
+        Ok(RecurrentConfig { recurrence: p.recurrence, table: p.table })
+    }
+    fn parse_event(&self, _: &RecurrentConfig, event: &NodeRef) -> Result<RecurrentEvent> {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Input {
+            value: f32,
+            steps: usize,
+        }
+        match event_type(event)? {
+            "input" => event.params().map(|i: Input| RecurrentEvent::Input { value: i.value, steps: i.steps }),
+            "reset" => Ok(RecurrentEvent::Reset),
+            t => Err(event.error(format!("unknown event \"{t}\""))),
+        }
+    }
+    fn duration_seconds(&self, _: &RecurrentConfig, event: &RecurrentEvent) -> f64 {
+        match event {
+            RecurrentEvent::Input { .. } => 0.4,
+            RecurrentEvent::Reset => 0.0,
+        }
+    }
+    fn resource_spans(&self, config: &RecurrentConfig) -> Vec<(String, Span)> {
+        vec![(config.table.clone(), Span::WHOLE)]
+    }
+    fn build(&self, config: &RecurrentConfig, cx: &InstanceContext) -> std::result::Result<RecurrentState, String> {
+        if config.recurrence.abs() > 10.0 {
+            return Err("too recurrent".into());
+        }
+        let table = cx.audio(&config.table)?;
+        Ok(RecurrentState { recurrence: config.recurrence, table, h: 0.0, input: 0.0, steps: 0, frame: 0 })
+    }
+}
+
+impl InstrumentState for RecurrentState {
+    type Event = RecurrentEvent;
+    fn apply(&mut self, event: &RecurrentEvent) {
+        match event {
+            RecurrentEvent::Input { value, steps } => (self.input, self.steps) = (*value, *steps),
+            RecurrentEvent::Reset => (self.h, self.steps) = (0.0, 0),
+        }
+    }
+    fn render(&mut self, out: &mut [f32]) {
+        for o in out {
+            if self.frame % 4 == 0 {
+                let input = if self.steps > 0 { self.input } else { 0.0 };
+                self.steps = self.steps.saturating_sub(1);
+                self.h = (self.recurrence * self.h + input).tanh();
+            }
+            *o += self.h * self.table.samples[self.frame % self.table.samples.len()];
+            self.frame += 1;
+        }
+    }
+}
+
+fn recurrent_decoder() -> Decoder {
+    let mut d = decoder();
+    d.register_instrument(Recurrent).unwrap();
+    d.provide("table", Audio::new(RATE, vec![1.0]));
+    d
+}
+
+fn recurrent_doc(root: Value) -> Value {
+    let a = json!({ "type": "org.example.recurrent", "recurrence": 0.9, "table": "table" });
+    json!({ "format": "cochlea-codec", "version": "0.3", "requires": { "org.example.recurrent": "0.1" },
+            "defs": { "a": a, "hit": excite("one", input(1.0)),
+                      "pattern": { "type": "sequencer", "events": [at(0.0, json!({ "$ref": "#/defs/hit" }))] } },
+            "instances": { "one": { "$ref": "#/defs/a" }, "two": { "$ref": "#/defs/a" } },
+            "root": root })
+}
+
+fn excite(instance: &str, event: Value) -> Value {
+    json!({ "type": "excite", "instance": instance, "event": event })
+}
+
+fn input(value: f64) -> Value {
+    json!({ "type": "input", "value": value, "steps": 1 })
+}
+
+fn render_recurrent(root: Value) -> Vec<f32> {
+    let d = recurrent_decoder();
+    let document = d.parse_value(&recurrent_doc(root)).unwrap();
+    d.render(&document).unwrap().render_all().samples
+}
+
+#[test]
+fn events_reach_an_instance_in_whatever_state_the_last_left_it() {
+    let (h1, h2) = (1f32.tanh(), |h: f32, x: f32| (0.9 * h + x).tanh());
+    // the same instance, hit again while it's still going: not the sum of two hits
+    let s = render_recurrent(json!({ "type": "sequencer", "events": [
+        at(0.0, excite("one", input(1.0))), at(0.04, excite("one", input(1.0))) ] }));
+    assert_eq!((s[0], s[4]), (h1, h2(h1, 1.0)));
+    assert_eq!(s.len(), 44, "each event's duration counts from when it plays");
+    // two instances of the same definition don't share state
+    let s = render_recurrent(json!({ "type": "sequencer", "events": [
+        at(0.0, excite("one", input(1.0))), at(0.04, excite("two", input(1.0))) ] }));
+    assert_eq!(s[4], h2(h1, 0.0) + h1);
+}
+
+#[test]
+fn every_use_of_a_pattern_plays_the_same_instance_in_nested_time() {
+    let pattern = json!({ "$ref": "#/defs/pattern" });
+    let s = render_recurrent(json!({ "type": "sequencer", "speed": 2, "events": [at(0.0, pattern.clone()), at(0.16, pattern)] }));
+    let mut h = 1f32.tanh();
+    h = (0.9 * h).tanh();
+    h = (0.9 * h + 1.0).tanh();
+    assert_eq!(s[8], h, "the second use, at 0.16 s / 2, finds it as the first left it");
+}
+
+#[test]
+fn simultaneous_events_apply_in_document_order() {
+    let hit_reset = render_recurrent(json!({ "type": "sequencer", "events": [
+        at(0.0, excite("one", input(1.0))), at(0.0, excite("one", json!({ "type": "reset" }))) ] }));
+    let reset_hit = render_recurrent(json!({ "type": "sequencer", "events": [
+        at(0.0, excite("one", json!({ "type": "reset" }))), at(0.0, excite("one", input(1.0))) ] }));
+    assert_eq!((hit_reset[0], reset_hit[0]), (0.0, 1f32.tanh()));
+}
+
+#[test]
+fn instances_render_the_same_in_any_block_size_and_after_seeking() {
+    let d = recurrent_decoder();
+    let document = d
+        .parse_value(&recurrent_doc(json!({ "type": "sequencer", "events": [
+            at(0.0, excite("one", input(1.0))), at(0.05, sampler("click")), at(0.13, excite("one", input(-2.0))) ] })))
+        .unwrap();
+    let whole = d.render(&document).unwrap().render_all().samples;
+    let mut rendering = d.render(&document).unwrap();
+    let mut blocks = Vec::new();
+    while rendering.remaining() > 0 {
+        let mut block = [0.0; 7];
+        let n = rendering.render(&mut block);
+        blocks.extend_from_slice(&block[..n]);
+    }
+    assert_eq!(blocks, whole);
+    let mut rendering = d.render(&document).unwrap();
+    rendering.seek(20);
+    assert_eq!(rendering.render_all().samples, &whole[20..]);
+}
+
+#[test]
+fn a_solo_event_plays_from_rest() {
+    let d = recurrent_decoder();
+    let document = d
+        .parse_value(&recurrent_doc(json!({ "type": "sequencer", "events": [
+            at(0.0, excite("one", input(1.0))), at(0.04, excite("one", input(1.0))) ] })))
+        .unwrap();
+    let mut solo = d.render_node(&document, Some("/root/events/1/node")).unwrap();
+    assert_eq!(solo.describe().start_seconds, 0.04);
+    let samples = solo.render_all().samples;
+    assert_eq!((samples.len(), samples[0]), (40, 1f32.tanh()));
+}
+
+#[test]
+fn instances_load_resources_only_if_played() {
+    let mut d = Decoder::new(RATE);
+    d.register_instrument(Recurrent).unwrap();
+    let silent = d.parse_value(&recurrent_doc(json!({ "type": "sequencer" }))).unwrap();
+    assert!(silent.resources().is_empty());
+    let played = d.parse_value(&recurrent_doc(excite("one", input(1.0)))).unwrap();
+    assert_eq!(played.resources(), vec!["table"]);
+    assert!(d.render(&played).err().unwrap().message.contains("resources not loaded: table"));
+}
+
+#[test]
+fn instance_errors_point_at_the_problem() {
+    let d = recurrent_decoder();
+    let err = |v: Value| d.parse_value(&v).err().unwrap();
+    let e = err(recurrent_doc(excite("three", input(1.0))));
+    assert_eq!(e.path, "/root");
+    assert!(e.message.contains("no instance named \"three\"") && e.message.contains("\"one\", \"two\""), "{e}");
+    let e = err(recurrent_doc(excite("one", json!({ "type": "input", "value": 1, "stpes": 1 }))));
+    assert_eq!(e.path, "/root/event");
+    let e = err(recurrent_doc(json!({ "type": "org.example.recurrent" })));
+    assert!(e.message.contains("is an instrument, not a node"), "{e}");
+
+    let with = |instance: Value| {
+        json!({ "format": "cochlea-codec", "version": "0.3", "defs": { "a": instance },
+                "instances": { "x": { "$ref": "#/defs/a" } }, "root": excite("x", input(1.0)) })
+    };
+    assert!(err(with(json!({ "type": "sampler", "url": "click" }))).message.contains("isn't an instrument"));
+    assert!(err(with(json!({ "type": "org.example.nope" }))).message.contains("unknown instrument"));
+    let e = err(with(json!({ "type": "org.example.recurrent", "recurrence": 1, "tabel": "table" })));
+    assert_eq!(e.path, "/defs/a", "an error in a definition points there");
+    // what only the sample rate (or resources) can tell is an error when it's built
+    let document = d.parse_value(&with(json!({ "type": "org.example.recurrent", "recurrence": 11, "table": "table" }))).unwrap();
+    assert_eq!(d.render(&document).err().unwrap().path, "/instances/x");
+}
+
+#[test]
+fn instruments_and_modules_share_one_namespace() {
+    let mut d = recurrent_decoder();
+    assert!(d.register_instrument(Recurrent).err().unwrap().message.contains("already registered"));
+    assert!(d.modules().iter().any(|m| m.type_name == "org.example.recurrent"));
 }

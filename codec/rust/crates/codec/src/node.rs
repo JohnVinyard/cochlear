@@ -20,6 +20,7 @@ use serde_json::{Map, Value};
 
 use crate::audio::Audio;
 use crate::error::{Error, Result};
+use crate::instrument::{AnyEvent, AnyInstrument, Instances, Schedule};
 use crate::refs::Sources;
 use crate::resources::{Resource, Span};
 
@@ -142,6 +143,27 @@ impl NodeRef<'_> {
         serde_json::from_value(Value::Object(object)).map_err(|e| self.error(e.to_string()))
     }
 
+    pub(crate) fn type_name(&self) -> Result<&str> {
+        match self.object()?.get("type") {
+            Some(Value::String(t)) => Ok(t),
+            Some(_) => Err(self.error("\"type\" must be a string")),
+            None => Err(self.error("a node needs a \"type\"")),
+        }
+    }
+
+    /// The node's label, having checked that it and `meta` are valid
+    pub(crate) fn label(&self) -> Result<Option<String>> {
+        let object = self.object()?;
+        if object.get("meta").is_some_and(|meta| !meta.is_object()) {
+            return Err(self.error("\"meta\" must be an object"));
+        }
+        match object.get("label") {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(s)) => Ok(Some(s.clone())),
+            Some(_) => Err(self.error("\"label\" must be a string")),
+        }
+    }
+
     pub fn error(&self, message: impl Into<String>) -> Error {
         Error::new(self.path.clone(), message)
     }
@@ -209,6 +231,8 @@ impl Child {
 
 pub struct ParseContext<'a> {
     pub(crate) modules: &'a HashMap<&'static str, Box<dyn Module>>,
+    pub(crate) instruments: &'a HashMap<&'static str, Box<dyn AnyInstrument>>,
+    pub(crate) instances: &'a Instances,
     pub(crate) sources: &'a Sources,
 }
 
@@ -216,13 +240,13 @@ impl ParseContext<'_> {
     /// Parses a child node, dispatching on its `type`
     pub fn parse(&self, value: &Value, path: String) -> Result<Child> {
         let node = NodeRef { path, value };
-        let object = node.object()?;
-        let type_name = match object.get("type") {
-            Some(Value::String(t)) => t.clone(),
-            Some(_) => return Err(node.error("\"type\" must be a string")),
-            None => return Err(node.error("a node needs a \"type\"")),
-        };
+        let type_name = node.type_name()?.to_string();
         let module = self.modules.get(type_name.as_str()).ok_or_else(|| {
+            if self.instruments.contains_key(type_name.as_str()) {
+                return node.error(format!(
+                    "\"{type_name}\" is an instrument, not a node: declare it in the document's \"instances\", and play it with \"excite\" nodes"
+                ));
+            }
             let mut known: Vec<_> = self.modules.keys().copied().collect();
             known.sort();
             node.error(format!(
@@ -230,16 +254,7 @@ impl ParseContext<'_> {
                 known.join(", ")
             ))
         })?;
-        let label = match object.get("label") {
-            None | Some(Value::Null) => None,
-            Some(Value::String(s)) => Some(s.clone()),
-            Some(_) => return Err(node.error("\"label\" must be a string")),
-        };
-        if let Some(meta) = object.get("meta") {
-            if !meta.is_object() {
-                return Err(node.error("\"meta\" must be an object"));
-            }
-        }
+        let label = node.label()?;
         let parsed = module.parse(&node, self)?;
         Ok(Child {
             source: self.sources.source(&node.path),
@@ -271,6 +286,8 @@ pub struct BuildContext<'a> {
     pub(crate) layout: &'a RefCell<Vec<NodeLayout>>,
     /// Buffers rendered so far, by node type and key: see [`BuildContext::shared`]
     pub(crate) buffers: &'a RefCell<HashMap<(String, String), Arc<Vec<f32>>>>,
+    /// Events sent to the document's instances so far
+    pub(crate) schedule: &'a RefCell<Schedule>,
     /// The type of the node being built
     pub(crate) type_name: &'a str,
     /// When set, only this node (and its ancestors, for timing) makes sound
@@ -299,13 +316,13 @@ impl BuildContext<'_> {
     /// All of a resource's decoded audio (at the output sample rate). For
     /// nodes that read all of it: see [`Node::resource_spans`].
     pub fn audio(&self, uri: &str) -> std::result::Result<Arc<Audio>, String> {
-        self.resource(uri)?.whole_audio().ok_or_else(|| format!("all of {} is needed, but only parts were loaded", display_uri(uri)))
+        find_audio(self.resources, uri)
     }
 
     /// What's been loaded of a resource (possibly only parts: what the node's
     /// [`Node::resource_spans`] asked for)
     pub fn resource(&self, uri: &str) -> std::result::Result<&Resource, String> {
-        self.resources.get(uri).ok_or_else(|| format!("{} hasn't been loaded", display_uri(uri)))
+        find_resource(self.resources, uri)
     }
 
     /// Renders a buffer once per build, and shares it with every node of the
@@ -322,6 +339,11 @@ impl BuildContext<'_> {
         let buffer = Arc::new(render()?);
         self.buffers.borrow_mut().insert(key, buffer.clone());
         Ok(buffer)
+    }
+
+    /// Sends an event to one of the document's instances, when this node starts
+    pub(crate) fn excite(&self, instance: &str, event: AnyEvent) {
+        self.schedule.borrow_mut().add(instance, self.frame(self.offset_seconds), event);
     }
 
     /// Absolute output frame for a time in seconds
@@ -356,6 +378,16 @@ impl BuildContext<'_> {
         });
         Ok((relative_frame, voice))
     }
+}
+
+pub(crate) fn find_resource<'a>(resources: &'a HashMap<String, Resource>, uri: &str) -> std::result::Result<&'a Resource, String> {
+    resources.get(uri).ok_or_else(|| format!("{} hasn't been loaded", display_uri(uri)))
+}
+
+pub(crate) fn find_audio(resources: &HashMap<String, Resource>, uri: &str) -> std::result::Result<Arc<Audio>, String> {
+    find_resource(resources, uri)?
+        .whole_audio()
+        .ok_or_else(|| format!("all of {} is needed, but only parts were loaded", display_uri(uri)))
 }
 
 /// Data URIs can be enormous; error messages show only their start

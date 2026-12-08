@@ -32,16 +32,21 @@ INSTRUMENTS = {1: "Piano", 7: "Harpsichord", 41: "Violin", 42: "Viola", 43: "Cel
 
 
 GAMMATONE = "org.cochlea.gammatone"
+SPRING_MASS = "org.cochlea.spring-mass"
 
 
-def document(root: dict, *, requires: dict | None = None, defs: dict | None = None, **meta) -> dict:
-    doc = {"$schema": "../schema/document.schema.json", "format": "cochlea-codec", "version": "0.2"}
+def document(root: dict, *, requires: dict | None = None, defs: dict | None = None, instances: dict | None = None,
+             **meta) -> dict:
+    doc = {"$schema": "../schema/document.schema.json", "format": "cochlea-codec",
+           "version": "0.3" if instances else "0.2"}  # the oldest version that has what it uses
     if requires:
         doc["requires"] = requires
     if meta:
         doc["meta"] = meta
     if defs:
         doc["defs"] = defs
+    if instances:
+        doc["instances"] = instances
     doc["root"] = root
     return doc
 
@@ -151,6 +156,84 @@ def gammatones() -> dict:
     )
 
 
+def spring_mass() -> dict:
+    """Strings and a drum: instances that patterns strike while they're still ringing"""
+    n = 24  # free masses per string
+    pickup = 3  # near one end, where every low partial can be heard
+    width = 9  # the drum's, in masses; its rim is fixed
+
+    def string(label: str, note: int, decay: float) -> dict:
+        # a uniform string's lowest mode is 2 sin(pi / 2(n + 1)) times the unit frequency
+        unit = midi_hz(note) / (2 * math.sin(math.pi / (2 * (n + 1))))
+        return {"type": SPRING_MASS, "label": label, "unit_frequency": round(unit, 3), "decay_seconds": decay,
+                "gain": 0.35, "masses": ref("string-masses"), "springs": ref("string-springs")}
+
+    def rim(row: int, column: int) -> bool:
+        return row in (0, width - 1) or column in (0, width - 1)
+
+    # its lowest mode is the lowest string mode along each axis: sqrt(2) times as high
+    drum_unit = 72 / (2 * math.sqrt(2) * math.sin(math.pi / (2 * (width - 1))))
+    cells = [(r, c) for r in range(width) for c in range(width)]
+    joined = [((r, c), (r + dr, c + dc)) for r, c in cells for dr, dc in ((0, 1), (1, 0))
+              if r + dr < width and c + dc < width and not (rim(r, c) and rim(r + dr, c + dc))]
+
+    def strike(instance: str, mass: int, force: float) -> dict:
+        return {"type": "excite", "label": f"strike {instance}", "instance": instance,
+                "event": {"type": "strike", "mass": mass, "force": force}}
+
+    def damp(instance: str, decay: float = 0.08, duration: float = 0.12) -> dict:
+        return {"type": "excite", "label": f"damp {instance}", "instance": instance,
+                "event": {"type": "damp", "decay_seconds": decay, "duration_seconds": duration}}
+
+    center, edge = (width * width) // 2, width + 2
+    strings = ["E", "B", "D", "G"]
+    defs = {
+        "string-masses": [{"fixed": True}, *({"output": 1 if i == pickup else 0} for i in range(1, n + 1)),
+                          {"fixed": True}],
+        "string-springs": [{"between": [i, i + 1]} for i in range(n + 1)],
+        "riff": {"type": "sequencer", "label": "riff", "events": [
+            at(0, strike("E", 6, 1)), at(0.25, strike("B", 6, 0.8)), at(0.5, strike("D", 8, 0.8)),
+            at(0.75, strike("G", 5, 0.7)), at(1, strike("E", 11, 0.7)), at(1.25, strike("D", 4, 0.7)),
+            at(1.5, strike("B", 10, 0.8)), at(1.75, strike("G", 8, 0.6))]},
+        "beat": {"type": "sequencer", "label": "beat", "events": [
+            at(0, strike("drum", center, 1)), at(0.75, strike("drum", edge, 0.6)), at(1, strike("drum", center, 0.8)),
+            at(1.5, strike("drum", edge, 0.7)), at(1.75, strike("drum", edge, 0.5))]},
+        "hush": {"type": "sequencer", "label": "hush", "events": [at(0, damp(s)) for s in strings]},
+    }
+    return document(
+        {"type": "sequencer", "label": "strings and a drum", "events": [
+            at(0, {"type": "sequencer", "label": "one string: struck while ringing, then damped", "events": [
+                at(0, strike("E", 6, 1)), at(0.6, strike("E", 12, 0.7)), at(0.9, strike("E", 3, 0.7)),
+                at(1.5, damp("E")), at(2, strike("E", 6, 1)), at(2.25, damp("E"))]}),
+            at(3, ref("riff", label="riff 1")),
+            at(5, ref("riff", label="riff 2: the same strings, still ringing")),
+            at(5, ref("beat", label="beat 1")),
+            at(7, {"type": "sequencer", "label": "faster", "speed": 1.5, "events": [
+                at(0, ref("riff", label="riff 3")), at(0, ref("beat", label="beat 2")),
+                at(2, ref("riff", label="riff 4")), at(2, ref("beat", label="beat 3"))]}),
+            at(9.7, ref("hush")),
+            at(10, {"type": "sequencer", "label": "strum, left to ring", "events": [
+                at(i * 0.04, strike(s, 6, 0.9)) for i, s in enumerate(strings)]}),
+            at(10, strike("drum", center, 1)),
+        ]},
+        requires={SPRING_MASS: "0.1"},
+        defs=defs,
+        instances={
+            "E": string("E string", 40, 4), "B": string("B string", 47, 3.5),
+            "D": string("D string", 50, 3), "G": string("G string", 55, 3),
+            "drum": {
+                "type": SPRING_MASS, "label": "drum", "unit_frequency": round(drum_unit, 3), "decay_seconds": 0.7,
+                "gain": 0.12,
+                "masses": [{"fixed": True} if rim(r, c) else {} for r, c in cells],
+                "springs": [{"between": [a * width + b, c * width + d]} for (a, b), (c, d) in joined],
+            },
+        },
+        description="Instruments with state: four strings and a drum, each an instance (masses joined by springs) "
+                    "that excite nodes strike and damp by name. Every use of the riff plays the same four strings, so "
+                    "it meets them still ringing from the last one.",
+    )
+
+
 def musicnet(data_dir: Path, piece: int = 1727, seconds: float = 30) -> dict:
     split = next(s for s in ("train", "test") if (data_dir / f"{s}_labels" / f"{piece}.csv").exists())
     with open(data_dir / "musicnet_metadata.csv", newline="", encoding="utf-8") as f:
@@ -194,6 +277,7 @@ def main() -> None:
     args = p.parse_args()
     write("drums", drums())
     write("gammatones", gammatones())
+    write("spring-mass", spring_mass())
     if args.musicnet_dir:
         write("musicnet-1727-gammatones", musicnet(args.musicnet_dir.expanduser()))
 

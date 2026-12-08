@@ -79,7 +79,7 @@ const MAX_LEGEND_GROUPS = 12;
 const MIN_VISIBLE_SECONDS = 0.01;
 const MAX_ZOOM = 16384;
 const DEFAULT_TIMELINE_HEIGHT = 160;
-const TYPE_COLORS: Record<string, string> = { sequencer: '#8f8778', sampler: '#2a7fae', 'org.cochlea.gammatone': '#e4482a' };
+const TYPE_COLORS: Record<string, string> = { sequencer: '#8f8778', sampler: '#2a7fae', 'org.cochlea.gammatone': '#e4482a', excite: '#2f8f5e' };
 const EXTRA_COLORS = ['#2f8f5e', '#c9930f', '#a04470', '#db7896', '#6562cf'];
 
 const escape = (s: string) =>

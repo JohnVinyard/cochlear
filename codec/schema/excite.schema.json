@@ -1,0 +1,53 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "excite node",
+    "description": "Sends an event to one of the document's instances. The instance makes the sound; the node lasts as long as the event can be heard.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "type",
+        "instance",
+        "event"
+    ],
+    "properties": {
+        "type": {
+            "const": "excite"
+        },
+        "label": {
+            "type": "string"
+        },
+        "meta": {
+            "type": "object"
+        },
+        "instance": {
+            "anyOf": [
+                {
+                    "type": "string",
+                    "description": "A name in the document's instances"
+                },
+                {
+                    "$ref": "document.schema.json#/$defs/reference"
+                }
+            ]
+        },
+        "event": {
+            "description": "What to do to it. The instance's instrument defines its events: see e.g. spring-mass.schema.json#/$defs/event. (Which instrument that is can't be checked here.)",
+            "anyOf": [
+                {
+                    "type": "object",
+                    "required": [
+                        "type"
+                    ],
+                    "properties": {
+                        "type": {
+                            "type": "string"
+                        }
+                    }
+                },
+                {
+                    "$ref": "document.schema.json#/$defs/reference"
+                }
+            ]
+        }
+    }
+}

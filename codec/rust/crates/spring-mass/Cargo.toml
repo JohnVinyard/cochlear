@@ -1,0 +1,13 @@
+[package]
+name = "cochlea-codec-spring-mass"
+description = "Spring-mass synthesis: an example cochlea codec instrument, with state"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+cochlea-codec.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

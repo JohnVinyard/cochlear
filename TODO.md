@@ -136,6 +136,8 @@ The open questions in `codec/SPEC.md` come first, especially parameter overrides
 
 ## Done
 
+- [x] Codec draft 0.3: instruments with state. A document declares named `instances`, and `excite` nodes send them events, so an event can reach an instance that's still ringing (`cochlea_codec::Instrument`; the decoder does the scheduling). The first is `org.cochlea.spring-mass` (after `web-components/components/physical.ts`; `strike` and `damp`), with an example on `/labs/codec`. Not yet: finger contact and bowing, instances scoped to a node, audio into instances, saved state for fast seeking (see SPEC.md's open questions)
+
 - [x] Leaf buffers are shared, not copied: an unprocessed sampler plays straight from the provided audio, and samplers (and gammatones) that differ only in gain share one rendered buffer, with gain applied at playback (`BuildContext::shared`, `BufferVoice::shared`). Keyed by content, so it needs no references. 5,000 uses of one 0.5 s atom: 476 MB → 74 MB peak, 1.4 s → 0.16 s, identical output
 
 - [x] Sounds that are codec documents (`docs/sound-formats.md`): the sound page shows them in `<codec-viewer>` (annotations play through it), and renders them in the browser for the waveform and spectrogram; the "Register a sound" form recognises `.sprs` URLs. featurebot renders them with `cochlea_client.codec` (the web app's wasm decoder, via wasmtime; spans only, from mirrors or with range requests) and annotates them like any other sound

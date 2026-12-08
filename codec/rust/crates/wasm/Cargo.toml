@@ -11,4 +11,5 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 cochlea-codec.workspace = true
 cochlea-codec-gammatone.workspace = true
+cochlea-codec-spring-mass.workspace = true
 serde_json.workspace = true

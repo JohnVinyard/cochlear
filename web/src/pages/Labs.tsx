@@ -14,7 +14,7 @@ const LABS: ({ title: string; description: string; Field: ComponentType } & ({ p
         Field: ArcsField,
         description:
             'An experimental audio codec whose encoded form is a JSON tree of parameters for a pluggable decoder ' +
-            '(a sampler, a sequencer and a gammatone extension), decoded by Rust compiled to WebAssembly. ' +
+            '(a sampler, a sequencer, and gammatone and spring-mass extensions), decoded by Rust compiled to WebAssembly. ' +
             'Explore example documents, set the tree depth, and play any node in context.',
     },
     {

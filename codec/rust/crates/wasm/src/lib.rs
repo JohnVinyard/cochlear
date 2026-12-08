@@ -40,10 +40,11 @@ pub struct Handle {
     result: Vec<u8>,
 }
 
-/// A decoder with every module this build knows: the core ones, plus gammatone
+/// A decoder with every module and instrument this build knows: the core ones, gammatone and spring-mass
 pub fn decoder(sample_rate: f64) -> Decoder {
     let mut d = Decoder::new(sample_rate);
     d.register(cochlea_codec_gammatone::Gammatone).expect("gammatone registers once");
+    d.register_instrument(cochlea_codec_spring_mass::SpringMass).expect("spring-mass registers once");
     d
 }
 

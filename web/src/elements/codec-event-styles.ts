@@ -111,3 +111,13 @@ registerEventStrategy('org.cochlea.gammatone', {
     },
     format: (hz) => (hz >= 1000 ? `${Number((hz / 1000).toPrecision(3))} kHz` : `${Math.round(hz)} Hz`),
 });
+
+/** A color per instance: everything done to one string looks alike */
+registerEventStrategy('excite', {
+    kind: 'categorical',
+    noun: 'instances',
+    key: ({ json, resolve }) => {
+        const instance = resolve(json.instance);
+        return typeof instance === 'string' ? instance : null;
+    },
+});

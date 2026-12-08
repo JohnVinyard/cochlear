@@ -1,16 +1,17 @@
 # codec
 
 An experimental audio codec whose encoded form is a JSON tree of parameters
-for a pluggable decoder: a sampler, a sequencer and extensions. It's
+for a pluggable decoder: a sampler, a sequencer and extensions, including
+instruments that keep their state between events. It's
 standalone technology, kept in this repo as a companion to the annotation
 API. The format is specified in [`SPEC.md`](SPEC.md).
 
 | | |
 |---|---|
-| [`SPEC.md`](SPEC.md) | The format, draft 0.2, with open questions and prior art |
+| [`SPEC.md`](SPEC.md) | The format, draft 0.3, with open questions and prior art |
 | [`schema/`](schema) | JSON Schemas for documents and for each module |
 | [`examples/`](examples) | Example documents, made by `examples/generate.py` |
-| [`rust/`](rust) | The decoder (Rust): core, the `org.cochlea.gammatone` extension, a WebAssembly build and a CLI |
+| [`rust/`](rust) | The decoder (Rust): core, the `org.cochlea.gammatone` and `org.cochlea.spring-mass` extensions, a WebAssembly build and a CLI |
 | `../web/src/codec/`, `../web/src/elements/codec-viewer.ts` | The browser host and the `<codec-viewer>` element |
 | `../web/src/elements/sprs-view.ts`, [`web-component/`](web-component) | `<sprs-view>`, an experimental treemap / graph viewer, and its standalone build for other pages |
 

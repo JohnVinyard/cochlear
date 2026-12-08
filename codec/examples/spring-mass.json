@@ -1,0 +1,1598 @@
+{
+  "$schema": "../schema/document.schema.json",
+  "format": "cochlea-codec",
+  "version": "0.3",
+  "requires": {
+    "org.cochlea.spring-mass": "0.1"
+  },
+  "meta": {
+    "description": "Instruments with state: four strings and a drum, each an instance (masses joined by springs) that excite nodes strike and damp by name. Every use of the riff plays the same four strings, so it meets them still ringing from the last one."
+  },
+  "defs": {
+    "string-masses": [
+      {
+        "fixed": true
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 1
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "output": 0
+      },
+      {
+        "fixed": true
+      }
+    ],
+    "string-springs": [
+      {
+        "between": [
+          0,
+          1
+        ]
+      },
+      {
+        "between": [
+          1,
+          2
+        ]
+      },
+      {
+        "between": [
+          2,
+          3
+        ]
+      },
+      {
+        "between": [
+          3,
+          4
+        ]
+      },
+      {
+        "between": [
+          4,
+          5
+        ]
+      },
+      {
+        "between": [
+          5,
+          6
+        ]
+      },
+      {
+        "between": [
+          6,
+          7
+        ]
+      },
+      {
+        "between": [
+          7,
+          8
+        ]
+      },
+      {
+        "between": [
+          8,
+          9
+        ]
+      },
+      {
+        "between": [
+          9,
+          10
+        ]
+      },
+      {
+        "between": [
+          10,
+          11
+        ]
+      },
+      {
+        "between": [
+          11,
+          12
+        ]
+      },
+      {
+        "between": [
+          12,
+          13
+        ]
+      },
+      {
+        "between": [
+          13,
+          14
+        ]
+      },
+      {
+        "between": [
+          14,
+          15
+        ]
+      },
+      {
+        "between": [
+          15,
+          16
+        ]
+      },
+      {
+        "between": [
+          16,
+          17
+        ]
+      },
+      {
+        "between": [
+          17,
+          18
+        ]
+      },
+      {
+        "between": [
+          18,
+          19
+        ]
+      },
+      {
+        "between": [
+          19,
+          20
+        ]
+      },
+      {
+        "between": [
+          20,
+          21
+        ]
+      },
+      {
+        "between": [
+          21,
+          22
+        ]
+      },
+      {
+        "between": [
+          22,
+          23
+        ]
+      },
+      {
+        "between": [
+          23,
+          24
+        ]
+      },
+      {
+        "between": [
+          24,
+          25
+        ]
+      }
+    ],
+    "riff": {
+      "type": "sequencer",
+      "label": "riff",
+      "events": [
+        {
+          "time_seconds": 0,
+          "node": {
+            "type": "excite",
+            "label": "strike E",
+            "instance": "E",
+            "event": {
+              "type": "strike",
+              "mass": 6,
+              "force": 1
+            }
+          }
+        },
+        {
+          "time_seconds": 0.25,
+          "node": {
+            "type": "excite",
+            "label": "strike B",
+            "instance": "B",
+            "event": {
+              "type": "strike",
+              "mass": 6,
+              "force": 0.8
+            }
+          }
+        },
+        {
+          "time_seconds": 0.5,
+          "node": {
+            "type": "excite",
+            "label": "strike D",
+            "instance": "D",
+            "event": {
+              "type": "strike",
+              "mass": 8,
+              "force": 0.8
+            }
+          }
+        },
+        {
+          "time_seconds": 0.75,
+          "node": {
+            "type": "excite",
+            "label": "strike G",
+            "instance": "G",
+            "event": {
+              "type": "strike",
+              "mass": 5,
+              "force": 0.7
+            }
+          }
+        },
+        {
+          "time_seconds": 1,
+          "node": {
+            "type": "excite",
+            "label": "strike E",
+            "instance": "E",
+            "event": {
+              "type": "strike",
+              "mass": 11,
+              "force": 0.7
+            }
+          }
+        },
+        {
+          "time_seconds": 1.25,
+          "node": {
+            "type": "excite",
+            "label": "strike D",
+            "instance": "D",
+            "event": {
+              "type": "strike",
+              "mass": 4,
+              "force": 0.7
+            }
+          }
+        },
+        {
+          "time_seconds": 1.5,
+          "node": {
+            "type": "excite",
+            "label": "strike B",
+            "instance": "B",
+            "event": {
+              "type": "strike",
+              "mass": 10,
+              "force": 0.8
+            }
+          }
+        },
+        {
+          "time_seconds": 1.75,
+          "node": {
+            "type": "excite",
+            "label": "strike G",
+            "instance": "G",
+            "event": {
+              "type": "strike",
+              "mass": 8,
+              "force": 0.6
+            }
+          }
+        }
+      ]
+    },
+    "beat": {
+      "type": "sequencer",
+      "label": "beat",
+      "events": [
+        {
+          "time_seconds": 0,
+          "node": {
+            "type": "excite",
+            "label": "strike drum",
+            "instance": "drum",
+            "event": {
+              "type": "strike",
+              "mass": 40,
+              "force": 1
+            }
+          }
+        },
+        {
+          "time_seconds": 0.75,
+          "node": {
+            "type": "excite",
+            "label": "strike drum",
+            "instance": "drum",
+            "event": {
+              "type": "strike",
+              "mass": 11,
+              "force": 0.6
+            }
+          }
+        },
+        {
+          "time_seconds": 1,
+          "node": {
+            "type": "excite",
+            "label": "strike drum",
+            "instance": "drum",
+            "event": {
+              "type": "strike",
+              "mass": 40,
+              "force": 0.8
+            }
+          }
+        },
+        {
+          "time_seconds": 1.5,
+          "node": {
+            "type": "excite",
+            "label": "strike drum",
+            "instance": "drum",
+            "event": {
+              "type": "strike",
+              "mass": 11,
+              "force": 0.7
+            }
+          }
+        },
+        {
+          "time_seconds": 1.75,
+          "node": {
+            "type": "excite",
+            "label": "strike drum",
+            "instance": "drum",
+            "event": {
+              "type": "strike",
+              "mass": 11,
+              "force": 0.5
+            }
+          }
+        }
+      ]
+    },
+    "hush": {
+      "type": "sequencer",
+      "label": "hush",
+      "events": [
+        {
+          "time_seconds": 0,
+          "node": {
+            "type": "excite",
+            "label": "damp E",
+            "instance": "E",
+            "event": {
+              "type": "damp",
+              "decay_seconds": 0.08,
+              "duration_seconds": 0.12
+            }
+          }
+        },
+        {
+          "time_seconds": 0,
+          "node": {
+            "type": "excite",
+            "label": "damp B",
+            "instance": "B",
+            "event": {
+              "type": "damp",
+              "decay_seconds": 0.08,
+              "duration_seconds": 0.12
+            }
+          }
+        },
+        {
+          "time_seconds": 0,
+          "node": {
+            "type": "excite",
+            "label": "damp D",
+            "instance": "D",
+            "event": {
+              "type": "damp",
+              "decay_seconds": 0.08,
+              "duration_seconds": 0.12
+            }
+          }
+        },
+        {
+          "time_seconds": 0,
+          "node": {
+            "type": "excite",
+            "label": "damp G",
+            "instance": "G",
+            "event": {
+              "type": "damp",
+              "decay_seconds": 0.08,
+              "duration_seconds": 0.12
+            }
+          }
+        }
+      ]
+    }
+  },
+  "instances": {
+    "E": {
+      "type": "org.cochlea.spring-mass",
+      "label": "E string",
+      "unit_frequency": 656.205,
+      "decay_seconds": 4,
+      "gain": 0.35,
+      "masses": {
+        "$ref": "#/defs/string-masses"
+      },
+      "springs": {
+        "$ref": "#/defs/string-springs"
+      }
+    },
+    "B": {
+      "type": "org.cochlea.spring-mass",
+      "label": "B string",
+      "unit_frequency": 983.196,
+      "decay_seconds": 3.5,
+      "gain": 0.35,
+      "masses": {
+        "$ref": "#/defs/string-masses"
+      },
+      "springs": {
+        "$ref": "#/defs/string-springs"
+      }
+    },
+    "D": {
+      "type": "org.cochlea.spring-mass",
+      "label": "D string",
+      "unit_frequency": 1169.224,
+      "decay_seconds": 3,
+      "gain": 0.35,
+      "masses": {
+        "$ref": "#/defs/string-masses"
+      },
+      "springs": {
+        "$ref": "#/defs/string-springs"
+      }
+    },
+    "G": {
+      "type": "org.cochlea.spring-mass",
+      "label": "G string",
+      "unit_frequency": 1560.727,
+      "decay_seconds": 3,
+      "gain": 0.35,
+      "masses": {
+        "$ref": "#/defs/string-masses"
+      },
+      "springs": {
+        "$ref": "#/defs/string-springs"
+      }
+    },
+    "drum": {
+      "type": "org.cochlea.spring-mass",
+      "label": "drum",
+      "unit_frequency": 130.482,
+      "decay_seconds": 0.7,
+      "gain": 0.12,
+      "masses": [
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        },
+        {
+          "fixed": true
+        }
+      ],
+      "springs": [
+        {
+          "between": [
+            1,
+            10
+          ]
+        },
+        {
+          "between": [
+            2,
+            11
+          ]
+        },
+        {
+          "between": [
+            3,
+            12
+          ]
+        },
+        {
+          "between": [
+            4,
+            13
+          ]
+        },
+        {
+          "between": [
+            5,
+            14
+          ]
+        },
+        {
+          "between": [
+            6,
+            15
+          ]
+        },
+        {
+          "between": [
+            7,
+            16
+          ]
+        },
+        {
+          "between": [
+            9,
+            10
+          ]
+        },
+        {
+          "between": [
+            10,
+            11
+          ]
+        },
+        {
+          "between": [
+            10,
+            19
+          ]
+        },
+        {
+          "between": [
+            11,
+            12
+          ]
+        },
+        {
+          "between": [
+            11,
+            20
+          ]
+        },
+        {
+          "between": [
+            12,
+            13
+          ]
+        },
+        {
+          "between": [
+            12,
+            21
+          ]
+        },
+        {
+          "between": [
+            13,
+            14
+          ]
+        },
+        {
+          "between": [
+            13,
+            22
+          ]
+        },
+        {
+          "between": [
+            14,
+            15
+          ]
+        },
+        {
+          "between": [
+            14,
+            23
+          ]
+        },
+        {
+          "between": [
+            15,
+            16
+          ]
+        },
+        {
+          "between": [
+            15,
+            24
+          ]
+        },
+        {
+          "between": [
+            16,
+            17
+          ]
+        },
+        {
+          "between": [
+            16,
+            25
+          ]
+        },
+        {
+          "between": [
+            18,
+            19
+          ]
+        },
+        {
+          "between": [
+            19,
+            20
+          ]
+        },
+        {
+          "between": [
+            19,
+            28
+          ]
+        },
+        {
+          "between": [
+            20,
+            21
+          ]
+        },
+        {
+          "between": [
+            20,
+            29
+          ]
+        },
+        {
+          "between": [
+            21,
+            22
+          ]
+        },
+        {
+          "between": [
+            21,
+            30
+          ]
+        },
+        {
+          "between": [
+            22,
+            23
+          ]
+        },
+        {
+          "between": [
+            22,
+            31
+          ]
+        },
+        {
+          "between": [
+            23,
+            24
+          ]
+        },
+        {
+          "between": [
+            23,
+            32
+          ]
+        },
+        {
+          "between": [
+            24,
+            25
+          ]
+        },
+        {
+          "between": [
+            24,
+            33
+          ]
+        },
+        {
+          "between": [
+            25,
+            26
+          ]
+        },
+        {
+          "between": [
+            25,
+            34
+          ]
+        },
+        {
+          "between": [
+            27,
+            28
+          ]
+        },
+        {
+          "between": [
+            28,
+            29
+          ]
+        },
+        {
+          "between": [
+            28,
+            37
+          ]
+        },
+        {
+          "between": [
+            29,
+            30
+          ]
+        },
+        {
+          "between": [
+            29,
+            38
+          ]
+        },
+        {
+          "between": [
+            30,
+            31
+          ]
+        },
+        {
+          "between": [
+            30,
+            39
+          ]
+        },
+        {
+          "between": [
+            31,
+            32
+          ]
+        },
+        {
+          "between": [
+            31,
+            40
+          ]
+        },
+        {
+          "between": [
+            32,
+            33
+          ]
+        },
+        {
+          "between": [
+            32,
+            41
+          ]
+        },
+        {
+          "between": [
+            33,
+            34
+          ]
+        },
+        {
+          "between": [
+            33,
+            42
+          ]
+        },
+        {
+          "between": [
+            34,
+            35
+          ]
+        },
+        {
+          "between": [
+            34,
+            43
+          ]
+        },
+        {
+          "between": [
+            36,
+            37
+          ]
+        },
+        {
+          "between": [
+            37,
+            38
+          ]
+        },
+        {
+          "between": [
+            37,
+            46
+          ]
+        },
+        {
+          "between": [
+            38,
+            39
+          ]
+        },
+        {
+          "between": [
+            38,
+            47
+          ]
+        },
+        {
+          "between": [
+            39,
+            40
+          ]
+        },
+        {
+          "between": [
+            39,
+            48
+          ]
+        },
+        {
+          "between": [
+            40,
+            41
+          ]
+        },
+        {
+          "between": [
+            40,
+            49
+          ]
+        },
+        {
+          "between": [
+            41,
+            42
+          ]
+        },
+        {
+          "between": [
+            41,
+            50
+          ]
+        },
+        {
+          "between": [
+            42,
+            43
+          ]
+        },
+        {
+          "between": [
+            42,
+            51
+          ]
+        },
+        {
+          "between": [
+            43,
+            44
+          ]
+        },
+        {
+          "between": [
+            43,
+            52
+          ]
+        },
+        {
+          "between": [
+            45,
+            46
+          ]
+        },
+        {
+          "between": [
+            46,
+            47
+          ]
+        },
+        {
+          "between": [
+            46,
+            55
+          ]
+        },
+        {
+          "between": [
+            47,
+            48
+          ]
+        },
+        {
+          "between": [
+            47,
+            56
+          ]
+        },
+        {
+          "between": [
+            48,
+            49
+          ]
+        },
+        {
+          "between": [
+            48,
+            57
+          ]
+        },
+        {
+          "between": [
+            49,
+            50
+          ]
+        },
+        {
+          "between": [
+            49,
+            58
+          ]
+        },
+        {
+          "between": [
+            50,
+            51
+          ]
+        },
+        {
+          "between": [
+            50,
+            59
+          ]
+        },
+        {
+          "between": [
+            51,
+            52
+          ]
+        },
+        {
+          "between": [
+            51,
+            60
+          ]
+        },
+        {
+          "between": [
+            52,
+            53
+          ]
+        },
+        {
+          "between": [
+            52,
+            61
+          ]
+        },
+        {
+          "between": [
+            54,
+            55
+          ]
+        },
+        {
+          "between": [
+            55,
+            56
+          ]
+        },
+        {
+          "between": [
+            55,
+            64
+          ]
+        },
+        {
+          "between": [
+            56,
+            57
+          ]
+        },
+        {
+          "between": [
+            56,
+            65
+          ]
+        },
+        {
+          "between": [
+            57,
+            58
+          ]
+        },
+        {
+          "between": [
+            57,
+            66
+          ]
+        },
+        {
+          "between": [
+            58,
+            59
+          ]
+        },
+        {
+          "between": [
+            58,
+            67
+          ]
+        },
+        {
+          "between": [
+            59,
+            60
+          ]
+        },
+        {
+          "between": [
+            59,
+            68
+          ]
+        },
+        {
+          "between": [
+            60,
+            61
+          ]
+        },
+        {
+          "between": [
+            60,
+            69
+          ]
+        },
+        {
+          "between": [
+            61,
+            62
+          ]
+        },
+        {
+          "between": [
+            61,
+            70
+          ]
+        },
+        {
+          "between": [
+            63,
+            64
+          ]
+        },
+        {
+          "between": [
+            64,
+            65
+          ]
+        },
+        {
+          "between": [
+            64,
+            73
+          ]
+        },
+        {
+          "between": [
+            65,
+            66
+          ]
+        },
+        {
+          "between": [
+            65,
+            74
+          ]
+        },
+        {
+          "between": [
+            66,
+            67
+          ]
+        },
+        {
+          "between": [
+            66,
+            75
+          ]
+        },
+        {
+          "between": [
+            67,
+            68
+          ]
+        },
+        {
+          "between": [
+            67,
+            76
+          ]
+        },
+        {
+          "between": [
+            68,
+            69
+          ]
+        },
+        {
+          "between": [
+            68,
+            77
+          ]
+        },
+        {
+          "between": [
+            69,
+            70
+          ]
+        },
+        {
+          "between": [
+            69,
+            78
+          ]
+        },
+        {
+          "between": [
+            70,
+            71
+          ]
+        },
+        {
+          "between": [
+            70,
+            79
+          ]
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "sequencer",
+    "label": "strings and a drum",
+    "events": [
+      {
+        "time_seconds": 0,
+        "node": {
+          "type": "sequencer",
+          "label": "one string: struck while ringing, then damped",
+          "events": [
+            {
+              "time_seconds": 0,
+              "node": {
+                "type": "excite",
+                "label": "strike E",
+                "instance": "E",
+                "event": {
+                  "type": "strike",
+                  "mass": 6,
+                  "force": 1
+                }
+              }
+            },
+            {
+              "time_seconds": 0.6,
+              "node": {
+                "type": "excite",
+                "label": "strike E",
+                "instance": "E",
+                "event": {
+                  "type": "strike",
+                  "mass": 12,
+                  "force": 0.7
+                }
+              }
+            },
+            {
+              "time_seconds": 0.9,
+              "node": {
+                "type": "excite",
+                "label": "strike E",
+                "instance": "E",
+                "event": {
+                  "type": "strike",
+                  "mass": 3,
+                  "force": 0.7
+                }
+              }
+            },
+            {
+              "time_seconds": 1.5,
+              "node": {
+                "type": "excite",
+                "label": "damp E",
+                "instance": "E",
+                "event": {
+                  "type": "damp",
+                  "decay_seconds": 0.08,
+                  "duration_seconds": 0.12
+                }
+              }
+            },
+            {
+              "time_seconds": 2,
+              "node": {
+                "type": "excite",
+                "label": "strike E",
+                "instance": "E",
+                "event": {
+                  "type": "strike",
+                  "mass": 6,
+                  "force": 1
+                }
+              }
+            },
+            {
+              "time_seconds": 2.25,
+              "node": {
+                "type": "excite",
+                "label": "damp E",
+                "instance": "E",
+                "event": {
+                  "type": "damp",
+                  "decay_seconds": 0.08,
+                  "duration_seconds": 0.12
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "time_seconds": 3,
+        "node": {
+          "$ref": "#/defs/riff",
+          "label": "riff 1"
+        }
+      },
+      {
+        "time_seconds": 5,
+        "node": {
+          "$ref": "#/defs/riff",
+          "label": "riff 2: the same strings, still ringing"
+        }
+      },
+      {
+        "time_seconds": 5,
+        "node": {
+          "$ref": "#/defs/beat",
+          "label": "beat 1"
+        }
+      },
+      {
+        "time_seconds": 7,
+        "node": {
+          "type": "sequencer",
+          "label": "faster",
+          "speed": 1.5,
+          "events": [
+            {
+              "time_seconds": 0,
+              "node": {
+                "$ref": "#/defs/riff",
+                "label": "riff 3"
+              }
+            },
+            {
+              "time_seconds": 0,
+              "node": {
+                "$ref": "#/defs/beat",
+                "label": "beat 2"
+              }
+            },
+            {
+              "time_seconds": 2,
+              "node": {
+                "$ref": "#/defs/riff",
+                "label": "riff 4"
+              }
+            },
+            {
+              "time_seconds": 2,
+              "node": {
+                "$ref": "#/defs/beat",
+                "label": "beat 3"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "time_seconds": 9.7,
+        "node": {
+          "$ref": "#/defs/hush"
+        }
+      },
+      {
+        "time_seconds": 10,
+        "node": {
+          "type": "sequencer",
+          "label": "strum, left to ring",
+          "events": [
+            {
+              "time_seconds": 0.0,
+              "node": {
+                "type": "excite",
+                "label": "strike E",
+                "instance": "E",
+                "event": {
+                  "type": "strike",
+                  "mass": 6,
+                  "force": 0.9
+                }
+              }
+            },
+            {
+              "time_seconds": 0.04,
+              "node": {
+                "type": "excite",
+                "label": "strike B",
+                "instance": "B",
+                "event": {
+                  "type": "strike",
+                  "mass": 6,
+                  "force": 0.9
+                }
+              }
+            },
+            {
+              "time_seconds": 0.08,
+              "node": {
+                "type": "excite",
+                "label": "strike D",
+                "instance": "D",
+                "event": {
+                  "type": "strike",
+                  "mass": 6,
+                  "force": 0.9
+                }
+              }
+            },
+            {
+              "time_seconds": 0.12,
+              "node": {
+                "type": "excite",
+                "label": "strike G",
+                "instance": "G",
+                "event": {
+                  "type": "strike",
+                  "mass": 6,
+                  "force": 0.9
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "time_seconds": 10,
+        "node": {
+          "type": "excite",
+          "label": "strike drum",
+          "instance": "drum",
+          "event": {
+            "type": "strike",
+            "mass": 40,
+            "force": 1
+          }
+        }
+      }
+    ]
+  }
+}

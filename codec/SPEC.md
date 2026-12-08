@@ -1,4 +1,4 @@
-# cochlea codec: format specification (draft 0.2)
+# cochlea codec: format specification (draft 0.3)
 
 > **Status:** first draft. Expect breaking changes until 1.0. The open
 > questions are at the end.
@@ -10,11 +10,13 @@ anything that can manipulate a tree: [JSONata](https://jsonata.org/), `jq`,
 or a few lines of Python. The line between a codec and a DAW or tracker is
 deliberately blurred.
 
-The decoder starts with two modules. The **sampler** plays (part of) a sound
+The decoder starts with three modules. The **sampler** plays (part of) a sound
 from a URI, with minimal processing. The **sequencer** schedules other nodes
-in time. Everything else is an **extension**. The first one is
-`org.cochlea.gammatone`, a trivial generator that exists to exercise the
-extension path.
+in time. **Excite** sends an event to an instrument that keeps its state
+between events. Everything else, including every instrument, is an
+**extension**. The first ones are `org.cochlea.gammatone`, a trivial
+generator, and `org.cochlea.spring-mass`, a simple physical model. They exist
+to exercise the two extension paths.
 
 The key words MUST, SHOULD and MAY are used as in RFC 2119.
 
@@ -25,7 +27,10 @@ The key words MUST, SHOULD and MAY are used as in RFC 2119.
 | document | A JSON object in this format |
 | node | A JSON object with a `type`. Each node describes a sound. |
 | module | The implementation of one node `type`, e.g. the sampler |
-| extension | A module that isn't part of the core (`sampler`, `sequencer`) |
+| instrument | The implementation of one `type` of sound that has state |
+| instance | One such sound, declared by name in a document's `instances` |
+| event | Something done to an instance, by an `excite` node |
+| extension | A module that isn't part of the core (`sampler`, `sequencer`, `excite`), or any instrument |
 | decoder | Turns a document into samples, using its registered modules |
 | definition | A value in a document's `defs`, used anywhere with a `$ref` |
 | host | The program running the decoder: a browser page, a CLI, a plugin. It does all I/O. |
@@ -50,6 +55,7 @@ The key words MUST, SHOULD and MAY are used as in RFC 2119.
 | `version` | required | The format version, `"major.minor"`. A decoder MUST reject a major version it doesn't support, and SHOULD reject a newer minor version. |
 | `requires` | optional | The modules the document needs, as `{type: minimum version}`. See [Extensions](#extensions). |
 | `defs` | optional | Definitions: named values to use many times. See [References](#references). |
+| `instances` | optional | Instruments that keep their state between events, by name. See [Instances](#instances). |
 | `root` | required | The node to play |
 | `meta` | optional | Any object. Decoders MUST ignore it. |
 | `$schema` | optional | For editors. Decoders MUST ignore it. |
@@ -132,8 +138,8 @@ URI, an envelope, a single sound, or a whole pattern.
 ```
 
 - A **reference** is an object `{"$ref": "#/defs/…"}`. It stands in for the
-  value it points to, and can replace any value inside `root` or `defs`,
-  except inside `meta` (which is opaque, so it may use `$ref` to mean
+  value it points to, and can replace any value inside `root`, `defs` or an
+  instance, except inside `meta` (which is opaque, so it may use `$ref` to mean
   something else).
 - The `$ref` is a URI fragment holding a JSON Pointer, and it MUST point
   into `defs`, e.g. `#/defs/four-kicks` or `#/defs/drums/kick`. Pointers
@@ -156,6 +162,50 @@ layouts, errors and solo playback use them. Decoders SHOULD also report
 each node's **source**, the pointer to its JSON in the document (here
 `/defs/kick`), so that viewers and editors can show and edit the
 definition, and find everywhere it plays.
+
+## Instances
+
+A node always sounds the same, however often it plays. An **instance** is one
+thing that many events act on: a string that's struck again while it's still
+ringing. Instances are declared by name, and `excite` nodes, placed in time
+like any others, send them events.
+
+```json
+"defs": { "string": { "type": "org.cochlea.spring-mass", … } },
+"instances": {
+  "low": { "$ref": "#/defs/string" },
+  "other": { "$ref": "#/defs/string" }
+},
+"root": { "type": "sequencer", "events": [
+  { "time_seconds": 0,   "node": { "type": "excite", "instance": "low", "event": { "type": "strike", "mass": 3 } } },
+  { "time_seconds": 0.4, "node": { "type": "excite", "instance": "low", "event": { "type": "strike", "mass": 5 } } }
+] }
+```
+
+- An instance is an object whose `type` selects its **instrument**. It MAY
+  have a `label` and `meta`, as nodes can. Everything else is the instrument's
+  parameters. Names are any strings.
+- Definitions are values, and instances have **identity**. `low` and `other`
+  are configured alike but ring separately. A reference to an instance's
+  *definition* copies its configuration, never its state.
+- Instances belong to the whole document. Every `excite` node that names `low`
+  acts on the same one, wherever it is in the tree, and however many times the
+  pattern it's in is used.
+- An instance is at rest when the document starts. Each event reaches it in
+  whatever state the events before it left it. Events at the same frame apply
+  in document order (depth first, and by index in a sequencer's `events`).
+- An instance's output is summed into the **document's** output, not into
+  the places it's excited from. `excite` nodes make no sound of their own.
+  (The difference would be audible if containers had effects: see the open
+  questions.)
+- Playing one node alone sends only the events inside it, to instances at rest.
+- An instance that nothing excites is silent, and needs no resources, but its
+  parameters must still be valid.
+
+The state can be anything: a physical model's, a recurrent network's, a
+feedback loop's. The format only requires that it's deterministic, and changed
+by nothing but time and its events. An event can describe a gesture that takes
+time, such as a `damp` that lasts.
 
 ## Time
 
@@ -260,6 +310,24 @@ Processing order: **slice → envelope → filter → gain → convolve**. A
 sampler's duration is its slice's, plus the impulse response's tail
 (`ir_length - 1` frames) when it convolves.
 
+### `excite` 0.1
+
+Sends an event to an [instance](#instances), when the node starts.
+
+```json
+{ "type": "excite", "instance": "low", "event": { "type": "strike", "mass": 3, "force": 0.5 } }
+```
+
+| Parameter | Default | |
+|---|---|---|
+| `instance` | required | A name in the document's `instances` |
+| `event` | required | An object with a `type`. The instance's instrument defines its events and their parameters, and MUST reject those it doesn't know. |
+
+Its duration is how long the event could be heard for if nothing else
+happened to the instance, as estimated by the instrument. Like a sampler's, it
+isn't scaled by `speed`. A sound that outlasts the end of the document (say,
+below -60 dB) is cut off there.
+
 ### `sequencer` 0.1
 
 Plays child nodes at given times.
@@ -287,7 +355,7 @@ its parameters, and an implementation. It follows the same rules as the core
 modules: it rejects unknown parameters, does no I/O (it lists the URIs it
 needs instead), and is deterministic.
 
-**Names.** Core types (`sampler`, `sequencer`) have bare names, and bare
+**Names.** Core types (`sampler`, `sequencer`, `excite`) have bare names, and bare
 names are reserved for the core. An extension's `type` MUST be a
 reverse-DNS name, based on a domain its author controls: at least three
 dot-separated labels, each lowercase letters, digits and `-`, starting with
@@ -326,6 +394,33 @@ name that isn't reverse-DNS. See
 [`rust/crates/gammatone`](rust/crates/gammatone), which is meant as a
 template.
 
+**Instruments** are extensions too. They follow the same rules for names,
+versions and `requires`, and share one set of names with modules. An
+instrument's `type` is only valid in `instances`, and a module's only in the
+tree. In the Rust decoder, an instrument implements
+`cochlea_codec::Instrument`, and is registered with
+`decoder.register_instrument(SpringMass)`:
+
+```rust
+impl Instrument for SpringMass {
+    type Config = …;  type Event = …;  type State = Mesh;   // whatever they need to be
+    fn parse(&self, instance: &NodeRef) -> Result<Config> { … }
+    fn parse_event(&self, config: &Config, event: &NodeRef) -> Result<Event> { … }
+    fn duration_seconds(&self, config: &Config, event: &Event) -> f64 { … }
+    // fn resource_spans(&self, config: &Config) -> …       audio it needs, if any
+    fn build(&self, config: &Config, cx: &InstanceContext) -> Result<Mesh, String> { … }  // at rest
+}
+impl InstrumentState for Mesh {
+    fn apply(&mut self, event: &Event) { … }      // what an event does to the state
+    fn render(&mut self, out: &mut [f32]) { … }   // how the state becomes sound
+}
+```
+
+Timing isn't the instrument's job: the decoder works out when each event
+happens, through nested sequencers and their speeds, and calls `apply` between
+the right two frames. See [`rust/crates/spring-mass`](rust/crates/spring-mass),
+which is meant as a template.
+
 ### `org.cochlea.gammatone` 0.1 (extension)
 
 The impulse response of a gammatone filter,
@@ -340,12 +435,63 @@ The impulse response of a gammatone filter,
 | `gain` | 1 | Peak amplitude |
 | `duration_seconds` | until -60 dB | At most 10 |
 
+### `org.cochlea.spring-mass` 0.1 (instrument)
+
+Masses joined by springs, simulated one step per sample. The mesh can be any
+shape (a string, a drumhead), and each mass moves along one axis.
+
+```json
+{
+  "type": "org.cochlea.spring-mass",
+  "unit_frequency": 440,
+  "decay_seconds": 2,
+  "masses": [{ "fixed": true }, {}, { "weight": 2 }, { "fixed": true }],
+  "springs": [{ "between": [0, 1] }, { "between": [1, 2], "stiffness": 1.5 }, { "between": [2, 3] }]
+}
+```
+
+| Parameter | Default | |
+|---|---|---|
+| `unit_frequency` | required | f, in Hz: what a mass of weight 1 would sound at, on a spring of stiffness 1. It transposes the whole mesh. |
+| `decay_seconds` | required | How long every mode takes to fall by 60 dB |
+| `gain` | 1 | Linear |
+| `masses[].fixed` | false | A fixed mass never moves. Springs must connect every mass, maybe via others, to a fixed one. |
+| `masses[].weight` | 1 | > 0 |
+| `masses[].output` | 1 | How much the mass's displacement contributes to the sound |
+| `springs[].between` | required | The two masses it joins, as indices into `masses` |
+| `springs[].stiffness` | 1 | > 0 |
+
+With ω = 2πf / sample rate, and *u* each mass's displacement and *v* its
+velocity, each step is:
+
+    v ← v + ω² / weight · Σ stiffness · (u_other − u)      over the mass's springs
+    u ← (u + v) · d,   v ← v · d                           d = 10^(−3 / (decay_seconds · sample rate))
+    output = gain · Σ output · u
+
+The pitch depends on the whole mesh: a mode with eigenvalue λ sounds at about
+f·√λ. For example, the lowest mode of a uniform string of *n* free masses
+between two fixed ones is at f · 2 sin(π / 2(n + 1)). Finding f for a wanted
+pitch is the encoder's job. The simulation is only stable while ω²λ < 4 for
+every mode. A decoder MUST reject a mesh that might not be at its sample rate,
+rather than change its pitch. The test is Gershgorin's bound on λ: for each
+free mass, the stiffness of all its springs, plus that of its springs to other
+free masses, divided by its weight.
+
+| Event | Parameters | |
+|---|---|---|
+| `strike` | `mass` (required), `force` (1) | Adds ω · `force` / `weight` to the mass's velocity. On a single spring of stiffness 1, a mass of weight 1 would swing as far as `force`. It lasts `decay_seconds`. |
+| `damp` | `decay_seconds`, `duration_seconds` (both required) | A hand on the whole mesh: it decays this fast, for this long. If several dampings overlap, the fastest decay wins, including the mesh's own. |
+
+The mesh is linear, so strikes alone add up as separate sounds would. `damp`
+is what depends on its state.
+
 ## Implementations
 
 | | |
 |---|---|
-| [`rust/crates/codec`](rust/crates/codec) | The decoder: parsing, references, the module registry, sampler, sequencer, WAV and `data:` decoding, DSP |
-| [`rust/crates/gammatone`](rust/crates/gammatone) | The example extension |
+| [`rust/crates/codec`](rust/crates/codec) | The decoder: parsing, references, the module registry, instances, sampler, sequencer, excite, WAV and `data:` decoding, DSP |
+| [`rust/crates/gammatone`](rust/crates/gammatone) | The example module extension |
+| [`rust/crates/spring-mass`](rust/crates/spring-mass) | The example instrument |
 | [`rust/crates/wasm`](rust/crates/wasm) | WebAssembly build. It has a C ABI and no imports, so it can be instantiated synchronously in an `AudioWorkletProcessor`. |
 | [`rust/crates/cli`](rust/crates/cli) | `cochlea-codec render doc.json out.wav` |
 | `web/src/codec/` | The browser host: fetching and decoding, and an AudioWorklet that decodes on the audio thread |
@@ -387,14 +533,17 @@ The impulse response of a gammatone filter,
 5. **Effects on containers.** Gain, envelopes and filters apply only to
    samplers. A sequencer-level (or generic "effect" node) chain would
    allow, say, a reverb on a whole bar. Is that a new node type that wraps
-   one child?
+   one child? Instances sound at the document's output, so they'd need
+   effects of their own.
 6. **Streaming.** Leaf modules precompute their whole output when they're
    built, and the browser builds the document inside the AudioWorklet,
    which briefly blocks the audio thread. Long sources or long impulse
    responses would need incremental rendering, and building in a Worker.
    (The reference decoder renders each distinct leaf sound once per build
    and shares it between uses, applying gain at playback, so repeated
-   atoms cost no memory.)
+   atoms cost no memory.) Instances do render incrementally, but seeking has
+   to simulate everything it skips while they're sounding, also on the audio
+   thread. Saving their state now and then would bound that.
 7. **Loudness.** Impulse responses are normalised to unit energy. Web
    Audio's `ConvolverNode` uses a different calibration, so the reference
    implementation in `web-components/components/synth.ts` will sound louder
@@ -410,6 +559,15 @@ The impulse response of a gammatone filter,
    decoders accepting both for a while). And `vnd.cochlea` assumes the project
    keeps its name; the media type should be registered with IANA once the
    names settle.
+
+10. **Instances, continued.**
+    - *Scope*: instances belong to the document. An instance declared inside a
+      node would give each use of a pattern its own.
+    - *Connections*: an instance hears only its events. Strings that
+      resonate in sympathy, or a resonator driven by a sampler, need audio
+      to flow into instances.
+    - *Other resources*: instances can load audio. A network's weights would
+      need resources that aren't audio (or to be in the document).
 
 ## Prior art
 

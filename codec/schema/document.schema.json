@@ -35,6 +35,13 @@
             "type": "object",
             "description": "Definitions: any values (nodes, URIs, envelopes, patterns...) that can be used many times with {\"$ref\": \"#/defs/name\"}"
         },
+        "instances": {
+            "type": "object",
+            "description": "Instances of instruments, by name. Each keeps its state (say, ringing) between the events that excite nodes send it.",
+            "additionalProperties": {
+                "$ref": "#/$defs/instance"
+            }
+        },
         "root": {
             "$ref": "#/$defs/node"
         },
@@ -47,7 +54,7 @@
         "type": {
             "type": "string",
             "description": "A core type, or a reverse-DNS extension type such as org.example.theremin",
-            "pattern": "^(sampler|sequencer|[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*){2,})$"
+            "pattern": "^(sampler|sequencer|excite|[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*){2,})$"
         },
         "reference": {
             "type": "object",
@@ -129,12 +136,81 @@
                         "if": {
                             "properties": {
                                 "type": {
+                                    "const": "excite"
+                                }
+                            }
+                        },
+                        "then": {
+                            "$ref": "excite.schema.json"
+                        }
+                    },
+                    {
+                        "if": {
+                            "properties": {
+                                "type": {
                                     "const": "org.cochlea.gammatone"
                                 }
                             }
                         },
                         "then": {
                             "$ref": "gammatone.schema.json"
+                        }
+                    },
+                    {
+                        "not": {
+                            "properties": {
+                                "type": {
+                                    "const": "org.cochlea.spring-mass"
+                                }
+                            }
+                        },
+                        "description": "An instrument, not a node: it belongs in instances"
+                    }
+                ]
+            }
+        },
+        "instance": {
+            "description": "An instance of an instrument, or a reference to a definition of one. The known instruments are validated here.",
+            "if": {
+                "type": "object",
+                "required": [
+                    "$ref"
+                ]
+            },
+            "then": {
+                "$ref": "#/$defs/reference"
+            },
+            "else": {
+                "type": "object",
+                "required": [
+                    "type"
+                ],
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "description": "A reverse-DNS instrument type",
+                        "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*){2,}$"
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "A human-readable name, for viewers and editors"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Anything; decoders ignore it"
+                    }
+                },
+                "allOf": [
+                    {
+                        "if": {
+                            "properties": {
+                                "type": {
+                                    "const": "org.cochlea.spring-mass"
+                                }
+                            }
+                        },
+                        "then": {
+                            "$ref": "spring-mass.schema.json"
                         }
                     }
                 ]

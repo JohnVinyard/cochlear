@@ -66,11 +66,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "cochlea-codec-spring-mass"
+version = "0.1.0"
+dependencies = [
+ "cochlea-codec",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cochlea-codec-wasm"
 version = "0.1.0"
 dependencies = [
  "cochlea-codec",
  "cochlea-codec-gammatone",
+ "cochlea-codec-spring-mass",
  "serde_json",
 ]
 
