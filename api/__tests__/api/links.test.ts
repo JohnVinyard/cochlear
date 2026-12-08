@@ -69,6 +69,7 @@ describe('links', () => {
                     'sounds',
                     'create_sound',
                     'annotations',
+                    'search',
                     'annotation_schemas',
                     'api_keys',
                     'create_api_key',

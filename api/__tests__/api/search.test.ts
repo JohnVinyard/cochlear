@@ -1,5 +1,5 @@
 /** @group api */
-import { closeDb, createSound, newUser, uniqueSuffix } from './client';
+import { closeDb, createApiKey, createSound, newUser, uniqueSuffix } from './client';
 
 afterAll(closeDb);
 
@@ -97,5 +97,78 @@ describe('property filters (prop=key:value)', () => {
         expect((await user.client.get('/annotations?prop=a..b:x')).status).toBe(400);
         const many = Array.from({ length: 11 }, (_, i) => `prop=k${i}:v`).join('&');
         expect((await user.client.get(`/annotations?${many}`)).status).toBe(400);
+    });
+});
+
+describe('POST /search', () => {
+    const segments = (n: number, access: '*' | null = '*') =>
+        Array.from({ length: n }, (_, i) => ({
+            schema: 'tags@1', tags: [`t${i}`], access, start_seconds: i, duration_seconds: 1,
+        }));
+
+    it('answers each query, in order, with the page its GET would return', async () => {
+        const user = await newUser();
+        const [a, b] = [await createSound(user, { duration_seconds: 60 }), await createSound(user, { duration_seconds: 60 })];
+        await user.client.post(a.links.annotations, { annotations: segments(5) });
+        await user.client.post(b.links.annotations, { annotations: segments(5) });
+        const queries: { sound_id: number; [k: string]: string | number | string[] }[] = [
+            { sound_id: b.id, schema: 'tags@1', time_range: '1.5-2.5' },
+            { sound_id: a.id, page_size: '2' },
+            { sound_id: a.id, tags: 't3' },
+            { sound_id: b.id, time_range: '1.5-2.5' }, // the same sound again
+            { sound_id: a.id, prop: ['x:1', 'y:2'] }, // nothing
+            { sound_id: a.id },
+        ];
+        const { search } = (await user.client.get('/')).body.links;
+        const res = await user.client.follow(search, { queries });
+        expect(res.status).toBe(200);
+        expect(res.body.items.map((p: { items: unknown[] }) => p.items.length)).toEqual([2, 2, 1, 2, 0, 5]);
+        for (const [i, { sound_id, ...query }] of queries.entries()) {
+            const params = new URLSearchParams();
+            for (const [k, v] of Object.entries(query)) for (const x of [v].flat()) params.append(k, String(x));
+            expect(res.body.items[i]).toEqual((await user.client.get(`/sounds/${sound_id}/annotations?${params}`)).body);
+        }
+        // a query's next page is a plain GET
+        const next = await user.client.get(res.body.items[1].next);
+        expect(next.body.items.map((x: { tags: string[] }) => x.tags[0])).toEqual(['t2', 't3']);
+    });
+
+    it('only finds what the requester can see, and needs ANNOTATION_READER', async () => {
+        const [owner, other] = [await newUser(), await newUser()];
+        const sound = await createSound(owner, { duration_seconds: 60 });
+        await owner.client.post(sound.links.annotations, { annotations: segments(2, null) });
+        const body = { queries: [{ sound_id: sound.id }] };
+        expect((await owner.client.post('/search', body)).body.items[0].items).toHaveLength(2);
+        expect((await other.client.post('/search', body)).body.items[0].items).toHaveLength(0);
+        expect((await (await createApiKey(owner, ['ANNOTATION_READER'])).post('/search', body)).status).toBe(200);
+        expect((await (await createApiKey(owner, ['SOUND_READER'])).post('/search', body)).status).toBe(403);
+    });
+
+    it('fails as a whole, saying which queries are wrong', async () => {
+        const user = await newUser();
+        const [sound, deleted] = [await createSound(user), await createSound(user)];
+        await user.client.follow(deleted.links.delete);
+        const res = await user.client.post('/search', {
+            queries: [
+                { sound_id: sound.id },
+                { sound_id: 999999999 },
+                { sound_id: deleted.id },
+                { sound_id: sound.id, time_range: '2-1' },
+                { sound_id: sound.id, schema: 'nope@1' },
+            ],
+        });
+        expect(res.status).toBe(400);
+        expect(res.body.errors).toEqual([
+            'queries[1]: sound 999999999 not found',
+            `queries[2]: sound ${deleted.id} has been deleted`,
+            'queries[3]: time_range end must be >= start',
+            'queries[4]: unknown annotation schema(s): nope@1',
+        ]);
+        const status = async (body: unknown) => (await user.client.post('/search', body)).status;
+        expect(await status({ queries: [] })).toBe(400);
+        expect(await status({ queries: [{ time_range: '1-2' }] })).toBe(400); // no sound
+        expect(await status({ queries: [{ sound_id: sound.id, nope: 'x' }] })).toBe(400);
+        expect(await status({ queries: Array(50).fill({ sound_id: sound.id }) })).toBe(200);
+        expect(await status({ queries: Array(51).fill({ sound_id: sound.id }) })).toBe(400);
     });
 });

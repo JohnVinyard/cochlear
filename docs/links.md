@@ -50,6 +50,7 @@ user can't do, without knowing the rules itself:
 | root `upload_blob` | `ANNOTATION_EDITOR` |
 | `api_keys`, `create_api_key` | the web app (not an API key), with `API_KEY_CREATOR` |
 | user `update`, `state`, `update_state` | it's you |
+| root `search` (a read, though it's a `POST`) | `ANNOTATION_READER` |
 | reads such as `sounds`, `annotations`, `sound`, `schema` | the matching `*_READER` role |
 
 Links say what the requester's roles and relation to the resource allow.

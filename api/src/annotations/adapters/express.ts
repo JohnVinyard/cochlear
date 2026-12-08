@@ -2,6 +2,8 @@ import type {
     AnnotationKind,
     AnnotationResource,
     NewAnnotation,
+    SearchRequest,
+    SearchResource,
     SimilarAnnotationsResource,
     Access as WireAccess,
 } from '@cochlea/shared';
@@ -13,12 +15,45 @@ import { HttpError } from '../../shared/http/errors';
 import { linkMap, type Links } from '../../shared/http/links';
 import { parseFeedRequest, renderFeedPage } from '../../shared/http/paging';
 import { requireValidBody, requireValidQuery } from '../../shared/http/validation';
+import type { FeedPage } from '../../shared/paging';
 import { soundPolicy } from '../../sounds/domain';
 import { type AnnotationId, type SoundId, toAnnotationId, toSoundId, toUserId, type UserId } from '../../shared/ids';
-import { type Access, type Annotation, type AnnotationInput, type AnnotationsDomain, annotationPolicy } from '../domain';
+import {
+    type Access,
+    type Annotation,
+    type AnnotationFeedRequest,
+    type AnnotationInput,
+    type AnnotationsDomain,
+    annotationPolicy,
+    MAX_SEARCH_QUERIES,
+} from '../domain';
 import createAnnotationsSchema from './createAnnotationsRequestBody.schema.json';
 import feedQuerySchema from './annotationFeedQuery.schema.json';
 import similarQuerySchema from './similarQuery.schema.json';
+
+/** Each query has a sound, and the same fields as GET /sounds/{sound_id}/annotations, so the two can't drift */
+export const searchSchema = {
+    $id: 'SearchRequestBody',
+    type: 'object',
+    additionalProperties: false,
+    required: ['queries'],
+    properties: {
+        queries: {
+            type: 'array',
+            minItems: 1,
+            maxItems: MAX_SEARCH_QUERIES,
+            items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['sound_id'],
+                properties: {
+                    sound_id: { description: 'the sound whose annotations to search', type: 'integer', minimum: 1 },
+                    ...feedQuerySchema.properties,
+                },
+            },
+        },
+    },
+};
 
 const toWireAccess = (access: Access): WireAccess =>
     access.type === 'public' ? '*' : access.type === 'private' ? null : access.userIds;
@@ -89,9 +124,45 @@ const parseTimeRange = (raw: string | undefined) => {
     return { start: start!, end: end! };
 };
 
+/** A feed's query: from a query string, or one of a search's queries, which have the same fields */
+const parseAnnotationFeedRequest = (
+    query: Request['query'],
+    scope: { soundId?: SoundId; createdBy?: UserId }
+): AnnotationFeedRequest => {
+    const q = query as Record<string, string | undefined>;
+    // repeated parameters arrive as arrays
+    const prop = (query as Record<string, string | string[] | undefined>).prop;
+    return {
+        ...parseFeedRequest<AnnotationId>({ query }),
+        soundId: scope.soundId ?? null,
+        createdBy: scope.createdBy ?? (q.created_by ? toUserId(q.created_by) : null),
+        schema: q.schema ?? null,
+        kind: (q.kind as AnnotationKind | undefined) ?? null,
+        tags: q.tags ? q.tags.split(',').map((t) => t.trim()).filter(Boolean) : null,
+        timeRange: parseTimeRange(q.time_range),
+        q: q.q?.trim() || null,
+        properties: prop === undefined ? [] : Array.isArray(prop) ? prop : [prop],
+    };
+};
+
 export const router = (domain: AnnotationsDomain, links: Links): Router => {
     const r = Router();
     const validQuery = requireValidQuery(feedQuerySchema);
+
+    const renderPage = (
+        principal: Principal,
+        path: string,
+        query: Request['query'],
+        soundId: SoundId | undefined,
+        page: FeedPage<Annotation>
+    ) =>
+        renderFeedPage({ query }, links, path, page, (a) => renderAnnotation(links, principal, a), {
+            // only a single sound's annotations can be added to
+            create:
+                !!soundId &&
+                annotationPolicy.create(principal) &&
+                links.post(`/sounds/${soundId}/annotations`, createAnnotationsSchema),
+        });
 
     const feed = async (
         req: Request,
@@ -100,32 +171,11 @@ export const router = (domain: AnnotationsDomain, links: Links): Router => {
         scope: { soundId?: SoundId; createdBy?: UserId }
     ) => {
         const principal = principalOf(res);
-        const q = req.query as Record<string, string | undefined>;
-        // repeated parameters arrive as arrays
-        const prop = (req.query as Record<string, string | string[] | undefined>).prop;
-        if (q.time_range && !scope.soundId) {
+        if (req.query.time_range && !scope.soundId) {
             throw new HttpError(400, ['time_range is only supported for a single sound\'s annotations']);
         }
-        const page = await domain.listAnnotations(principal, {
-            ...parseFeedRequest<AnnotationId>(req),
-            soundId: scope.soundId ?? null,
-            createdBy: scope.createdBy ?? (q.created_by ? toUserId(q.created_by) : null),
-            schema: q.schema ?? null,
-            kind: (q.kind as AnnotationKind | undefined) ?? null,
-            tags: q.tags ? q.tags.split(',').map((t) => t.trim()).filter(Boolean) : null,
-            timeRange: parseTimeRange(q.time_range),
-            q: q.q?.trim() || null,
-            properties: prop === undefined ? [] : Array.isArray(prop) ? prop : [prop],
-        });
-        res.json(
-            renderFeedPage(req, links, path, page, (a) => renderAnnotation(links, principal, a), {
-                // only a single sound's annotations can be added to
-                create:
-                    !!scope.soundId &&
-                    annotationPolicy.create(principal) &&
-                    links.post(`/sounds/${scope.soundId}/annotations`, createAnnotationsSchema),
-            })
-        );
+        const page = await domain.listAnnotations(principal, parseAnnotationFeedRequest(req.query, scope));
+        res.json(renderPage(principal, path, req.query, scope.soundId, page));
     };
 
     r.get('/annotations', validQuery, (req, res) => feed(req, res, '/annotations', {}));
@@ -158,6 +208,26 @@ export const router = (domain: AnnotationsDomain, links: Links): Router => {
                 });
         }
     );
+
+    r.post('/search', express.json({ limit: '1mb' }), requireValidBody(searchSchema), async (req, res) => {
+        const principal = principalOf(res);
+        const queries = (req.body as SearchRequest).queries.map(({ sound_id, ...query }) => ({
+            soundId: toSoundId(sound_id),
+            query: query as Request['query'],
+        }));
+        const pages = await domain.searchAnnotations(
+            principal,
+            queries.map(({ soundId, query }) => ({ ...parseAnnotationFeedRequest(query, { soundId }), soundId }))
+        );
+        // each is the page its query would get from the sound's own feed, which is where its links go
+        const body: SearchResource = {
+            items: pages.map((page, i) => {
+                const { soundId, query } = queries[i]!;
+                return renderPage(principal, `/sounds/${soundId}/annotations`, query, soundId, page);
+            }),
+        };
+        res.json(body);
+    });
 
     r.get('/annotations/:annotationId', async (req, res) => {
         const principal = principalOf(res);

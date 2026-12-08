@@ -209,6 +209,32 @@ export interface BlobRef {
     content_type: string;
 }
 
+/**
+ * POST /search: each query has the fields of GET /sounds/{sound_id}/annotations's
+ * query string, as strings, as they are there
+ */
+export interface SearchRequest {
+    queries: {
+        sound_id: number;
+        low_id?: string;
+        page_size?: string;
+        created_by?: string;
+        schema?: string;
+        kind?: AnnotationKind;
+        q?: string;
+        prop?: string | string[];
+        /** Comma-separated */
+        tags?: string;
+        /** start-end, in seconds: annotations that intersect it */
+        time_range?: string;
+    }[];
+}
+
+/** One page per query, in order: what its GET would return */
+export interface SearchResource {
+    items: Page<AnnotationResource>[];
+}
+
 /** GET /annotations/{id}/similar */
 export interface SimilarAnnotationsResource {
     items: {

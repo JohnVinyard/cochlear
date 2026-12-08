@@ -7,12 +7,12 @@ import '../elements/scatter-3d';
 import { favoriteKey, spanOf, StarButton, type Span } from '../favorites';
 import { recordPlay } from '../score/store';
 import { colourBySound, layOut, Legend } from './plot';
-import { fetchSpanVector } from './spanVectors';
+import { fetchSpanVectors } from './spanVectors';
 
 /**
  * The most recent short favorites, laid out in 3-d by similarity. Favorites
  * can span anything, so each gets the mean of the vectors it overlaps
- * (spanVectors.ts): one request per favorite, hence MAX_FAVORITES.
+ * (spanVectors.ts). MAX_FAVORITES is what one POST /search can ask for.
  */
 
 const VECTOR_SCHEMA = 'segmentbot-chroma-mfcc@1';
@@ -35,7 +35,6 @@ interface Loaded {
     points: Plotted[];
     /** Short enough, but with no vectors to go by */
     withoutVectors: number;
-    failed: number;
 }
 
 /** The newest favorites short enough to plot, each sound or segment once */
@@ -81,22 +80,26 @@ export const FavoritesPlot = ({ favorites }: { favorites: AnnotationResource[] }
         (async () => {
             const chosen = await candidates(favorites);
             if (cancelled) return;
-            const results = await Promise.allSettled(
-                chosen.map(async (c) => {
-                    const key = favoriteKey(c.sound.id, c.span);
-                    const vector =
-                        vectors.current.get(key) ?? (await fetchSpanVector(c.sound.id, c.extent, VECTOR_SCHEMA));
-                    if (vector) vectors.current.set(key, vector);
-                    return vector && { ...c, vector };
-                })
+            const keyOf = (c: Candidate) => favoriteKey(c.sound.id, c.span);
+            const missing = chosen.filter((c) => !vectors.current.has(keyOf(c)));
+            const fetched = await fetchSpanVectors(
+                missing.map((c) => ({ soundId: c.sound.id, span: c.extent })),
+                VECTOR_SCHEMA
             );
             if (cancelled) return;
-            const done = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
-            const points = done.filter((p) => p !== null);
+            fetched.forEach((vector, i) => vector && vectors.current.set(keyOf(missing[i]!), vector));
+            const points = chosen.flatMap((c) => {
+                const vector = vectors.current.get(keyOf(c));
+                return vector ? [{ ...c, vector }] : [];
+            });
             setSelected(null);
             setError(null);
-            setLoaded({ points, withoutVectors: done.length - points.length, failed: results.length - done.length });
-        })().catch((e) => !cancelled && setError(e));
+            setLoaded({ points, withoutVectors: chosen.length - points.length });
+        })().catch((e) => {
+            if (cancelled) return;
+            setProgress('');
+            setError(e);
+        });
         return () => {
             cancelled = true;
         };
@@ -148,7 +151,6 @@ export const FavoritesPlot = ({ favorites }: { favorites: AnnotationResource[] }
     const status = [
         loaded && `${loaded.points.length} plotted`,
         loaded?.withoutVectors && `${loaded.withoutVectors} without ${VECTOR_SCHEMA} vectors`,
-        loaded?.failed && `${loaded.failed} couldn't be loaded`,
         progress,
     ].filter(Boolean);
 

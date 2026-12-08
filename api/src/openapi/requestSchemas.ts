@@ -6,6 +6,7 @@
  */
 import createAnnotationSchema from '../annotationSchemas/adapters/createAnnotationSchemaRequestBody.schema.json';
 import createAnnotations from '../annotations/adapters/createAnnotationsRequestBody.schema.json';
+import { searchSchema } from '../annotations/adapters/express';
 import createApiKey from '../apiKeys/adapters/createApiKeyRequestBody.schema.json';
 import { createSoundFormatSchema, createSoundSchema } from '../sounds/adapters/express';
 import putMyState from '../users/adapters/putMyStateRequestBody.schema.json';
@@ -17,6 +18,7 @@ export const SCHEMAS = {
     createSound: createSoundSchema,
     createSoundFormat: createSoundFormatSchema,
     createAnnotations,
+    search: searchSchema,
     createAnnotationSchema,
     createApiKey,
     updateMe,

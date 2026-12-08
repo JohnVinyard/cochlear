@@ -99,8 +99,9 @@ export const TAGS: { name: string; description: string; paths: RegExp }[] = [
     },
     {
         name: 'Search',
-        description: 'Similarity search over vector annotations; each vector schema has its own index',
-        paths: /^\/annotations\/\{annotation_id\}\/similar$/,
+        description:
+            'Many sounds\' annotations at once; and similarity search over vector annotations (each vector schema has its own index)',
+        paths: /^\/(search|annotations\/\{annotation_id\}\/similar)$/,
     },
     {
         name: 'Annotation schemas',
@@ -581,6 +582,23 @@ export const buildOpenApiSpec = (serverUrl: string) =>
                         '404': errorResponse('Not found (or not visible to you)'),
                         '410': errorResponse('Deleted'),
                     },
+                },
+            },
+            '/search': {
+                post: {
+                    summary: "Search several sounds' (visible) annotations at once",
+                    description:
+                        'Up to 50 queries, each with a sound_id and the same fields, with the same meanings, as the ' +
+                        'query parameters of GET /sounds/{sound_id}/annotations. `items` has one page per query, in ' +
+                        'order: exactly what that GET would return, so `next`, if present, is the URL of a GET that ' +
+                        'continues it. If any query is invalid, or its sound is missing or deleted, the whole request ' +
+                        'fails with a 400 that says which.',
+                    requestBody: { required: true, content: json(ref('SearchRequestBody')) },
+                    responses: ok({
+                        type: 'object',
+                        required: ['items'],
+                        properties: { items: { type: 'array', items: page('Annotation') } },
+                    }),
                 },
             },
             '/blobs': {

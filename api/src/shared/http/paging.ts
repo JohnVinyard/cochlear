@@ -8,7 +8,7 @@ export const feedQuerySchemaProperties = {
     page_size: { type: 'string', pattern: '^(?:[1-9][0-9]{0,1}|[1-4][0-9]{2}|500)$' },
 } as const;
 
-export const parseFeedRequest = <TId extends number>(req: Request): FeedRequest<TId> => {
+export const parseFeedRequest = <TId extends number>(req: Pick<Request, 'query'>): FeedRequest<TId> => {
     const q = req.query as Record<string, string | undefined>;
     return {
         lowId: q.low_id ? (Number(q.low_id) as TId) : null,
@@ -22,7 +22,7 @@ export const parseFeedRequest = <TId extends number>(req: Request): FeedRequest<
  * are links for what the requester can do with the feed (e.g. `create`).
  */
 export const renderFeedPage = <T extends { id: number }, R>(
-    req: Request,
+    req: Pick<Request, 'query'>,
     links: Links,
     path: string,
     page: FeedPage<T>,

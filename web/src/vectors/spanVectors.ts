@@ -6,7 +6,7 @@
  * A span that is exactly one annotation's gets that annotation's vector: its
  * neighbours only touch it, so they weigh nothing.
  */
-import type { AnnotationResource, Page } from '@cochlea/shared';
+import type { AnnotationResource, Page, SearchRequest, SearchResource } from '@cochlea/shared';
 import { api } from '../api';
 import type { Span } from '../favorites';
 
@@ -28,17 +28,47 @@ export const overlapWeightedMean = (span: Span, segments: Segment[]): number[] |
     return sum && sum.map((x) => x / total);
 };
 
-/** The span's vector, or null if the schema has none there (e.g. silence, or a sound its bot hasn't reached) */
-export const fetchSpanVector = async (soundId: number, span: Span, schema: string): Promise<number[] | null> => {
-    // toFixed: the API doesn't accept exponents (1e-7)
-    const range = [span.start_seconds, span.start_seconds + span.duration_seconds].map((t) => t.toFixed(6)).join('-');
-    const segments: AnnotationResource[] = [];
-    let next: string | undefined =
-        `/sounds/${soundId}/annotations?schema=${encodeURIComponent(schema)}&time_range=${range}&page_size=500`;
-    while (next) {
-        const page: Page<AnnotationResource> = await api<Page<AnnotationResource>>(next);
-        segments.push(...page.items);
-        next = page.next;
+export interface SoundSpan {
+    soundId: number;
+    span: Span;
+}
+
+/** POST /search's limit */
+const MAX_QUERIES = 50;
+
+/**
+ * Each span's vector, in order, or null where the schema has none (e.g.
+ * silence, or a sound its bot hasn't reached)
+ */
+export const fetchSpanVectors = async (spans: SoundSpan[], schema: string): Promise<(number[] | null)[]> => {
+    const vectors: (number[] | null)[] = [];
+    for (let i = 0; i < spans.length; i += MAX_QUERIES) {
+        const batch = spans.slice(i, i + MAX_QUERIES);
+        const body: SearchRequest = {
+            queries: batch.map(({ soundId, span }) => ({
+                sound_id: soundId,
+                schema,
+                // toFixed: the API doesn't accept exponents (1e-7)
+                time_range: [span.start_seconds, span.start_seconds + span.duration_seconds]
+                    .map((t) => t.toFixed(6))
+                    .join('-'),
+            })),
+        };
+        const { items } = await api<SearchResource>('/search', { method: 'POST', body });
+        vectors.push(
+            ...(await Promise.all(
+                items.map(async (first, j) => {
+                    const segments = [...first.items];
+                    let next = first.next;
+                    while (next) {
+                        const page: Page<AnnotationResource> = await api<Page<AnnotationResource>>(next);
+                        segments.push(...page.items);
+                        next = page.next;
+                    }
+                    return overlapWeightedMean(batch[j]!.span, segments);
+                })
+            ))
+        );
     }
-    return overlapWeightedMean(span, segments);
+    return vectors;
 };

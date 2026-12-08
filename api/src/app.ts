@@ -80,6 +80,7 @@ export const createApp = ({ config, pool, verifyFirebaseToken }: AppDependencies
                 sounds: soundPolicy.read(actor) && links.get('/sounds'),
                 create_sound: soundPolicy.create(actor) && links.post('/sounds', SCHEMAS.createSound),
                 annotations: annotationPolicy.read(actor) && links.get('/annotations'),
+                search: annotationPolicy.read(actor) && links.post('/search', SCHEMAS.search),
                 annotation_schemas: annotationSchemaPolicy.read(actor) && links.get('/annotation-schemas'),
                 create_annotation_schema:
                     annotationSchemaPolicy.create(actor) && links.post('/annotation-schemas', SCHEMAS.createAnnotationSchema),

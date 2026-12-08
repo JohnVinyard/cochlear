@@ -142,6 +142,8 @@ export type AnnotationLookup =
     | { status: 'missing' };
 
 export const MAX_BATCH_SIZE = 500;
+export const MAX_SEARCH_QUERIES = 50;
+const SEARCH_CONCURRENCY = 5;
 export const MAX_TAG_LENGTH = 256;
 /** Tolerance when checking that a segment fits within its sound */
 const DURATION_EPSILON_SECONDS = 1e-3;
@@ -186,6 +188,14 @@ export interface AnnotationsDomain {
     createAnnotations(actor: Principal, soundId: SoundId, inputs: AnnotationInput[]): Promise<Annotation[]>;
     getAnnotation(actor: Principal, id: AnnotationId): Promise<Annotation>;
     listAnnotations(actor: Principal, request: AnnotationFeedRequest): Promise<FeedPage<Annotation>>;
+    /**
+     * Several listAnnotations at once: a page for each request, in order. If
+     * any request is invalid (or its sound is missing or deleted), all fail.
+     */
+    searchAnnotations(
+        actor: Principal,
+        requests: (AnnotationFeedRequest & { soundId: SoundId })[]
+    ): Promise<FeedPage<Annotation>[]>;
     deleteAnnotation(actor: Principal, id: AnnotationId): Promise<void>;
     /**
      * The annotations whose vectors are nearest a vector annotation's, among
@@ -321,6 +331,30 @@ export const buildAnnotationsDomain = (
         return result.annotation;
     };
 
+    const listAnnotations: AnnotationsDomain['listAnnotations'] = async (actor, request) => {
+        requireRole(actor, 'ANNOTATION_READER');
+        if (request.soundId !== null) {
+            const sound = await deps.sounds.lookupSound(request.soundId);
+            if (sound.status === 'missing') throw new NotFound(`sound ${request.soundId}`);
+            if (sound.status === 'deleted') throw new Gone(`sound ${request.soundId}`);
+        }
+        if (request.timeRange && request.timeRange.end < request.timeRange.start) {
+            throw new InvalidRequest(['time_range end must be >= start']);
+        }
+        if (request.q !== null && request.q.length > MAX_QUERY_LENGTH) {
+            throw new InvalidRequest([`q is longer than ${MAX_QUERY_LENGTH} characters`]);
+        }
+        if (request.properties.length > MAX_PROPERTY_FILTERS) {
+            throw new InvalidRequest([`at most ${MAX_PROPERTY_FILTERS} prop filters`]);
+        }
+        const properties = request.properties.map(parsePropertyFilter);
+        const schemaId = request.schema
+            ? (await deps.schemas.resolveRefs([request.schema])).get(request.schema)!.id
+            : null;
+        const { schema: _schema, ...rest } = request;
+        return persistence.feed(actor.user.id, { ...rest, schemaId, properties });
+    };
+
     return {
         async createAnnotations(actor, soundId, inputs) {
             requireRole(actor, 'ANNOTATION_EDITOR');
@@ -368,28 +402,33 @@ export const buildAnnotationsDomain = (
             return mustBeVisible(actor, id);
         },
 
-        async listAnnotations(actor, request) {
+        listAnnotations,
+
+        async searchAnnotations(actor, requests) {
             requireRole(actor, 'ANNOTATION_READER');
-            if (request.soundId !== null) {
-                const sound = await deps.sounds.lookupSound(request.soundId);
-                if (sound.status === 'missing') throw new NotFound(`sound ${request.soundId}`);
-                if (sound.status === 'deleted') throw new Gone(`sound ${request.soundId}`);
+            if (!requests.length || requests.length > MAX_SEARCH_QUERIES) {
+                throw new InvalidRequest([`between 1 and ${MAX_SEARCH_QUERIES} queries`]);
             }
-            if (request.timeRange && request.timeRange.end < request.timeRange.start) {
-                throw new InvalidRequest(['time_range end must be >= start']);
+            const pages: FeedPage<Annotation>[] = [];
+            const errors: string[] = [];
+            // a few at a time, so that one search can't take every database connection
+            for (let i = 0; i < requests.length; i += SEARCH_CONCURRENCY) {
+                const batch = requests.slice(i, i + SEARCH_CONCURRENCY);
+                const results = await Promise.allSettled(batch.map((request) => listAnnotations(actor, request)));
+                results.forEach((result, j) => {
+                    if (result.status === 'fulfilled') {
+                        pages.push(result.value);
+                        return;
+                    }
+                    const e: unknown = result.reason;
+                    // a sound that isn't there is a problem with the query that names it, not with the URL
+                    if (e instanceof InvalidRequest) errors.push(...e.reasons.map((r) => `queries[${i + j}]: ${r}`));
+                    else if (e instanceof NotFound || e instanceof Gone) errors.push(`queries[${i + j}]: ${e.message}`);
+                    else throw e;
+                });
             }
-            if (request.q !== null && request.q.length > MAX_QUERY_LENGTH) {
-                throw new InvalidRequest([`q is longer than ${MAX_QUERY_LENGTH} characters`]);
-            }
-            if (request.properties.length > MAX_PROPERTY_FILTERS) {
-                throw new InvalidRequest([`at most ${MAX_PROPERTY_FILTERS} prop filters`]);
-            }
-            const properties = request.properties.map(parsePropertyFilter);
-            const schemaId = request.schema
-                ? (await deps.schemas.resolveRefs([request.schema])).get(request.schema)!.id
-                : null;
-            const { schema: _schema, ...rest } = request;
-            return persistence.feed(actor.user.id, { ...rest, schemaId, properties });
+            if (errors.length) throw new InvalidRequest(errors);
+            return pages;
         },
 
         async similarAnnotations(actor, id, { limit, excludeSameSound }) {
